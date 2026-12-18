@@ -1,0 +1,3112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoCuidado 3D — Gestão Veicular</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #E9EFF6;
+      --surface: #EEF3F8;
+      --surface-elevated: #F5F8FC;
+      --ink: #1F2A3A;
+      --ink-muted: #5C6B80;
+      --accent: #3B6FB6;
+      --accent-dark: #2C5690;
+      --accent-soft: #DCE8F8;
+      --emerald: #1F8A68;
+      --emerald-dark: #166B50;
+      --amber: #C47F17;
+      --rose: #C2414D;
+      --rose-dark: #9B303A;
+      --shadow-light: rgba(255, 255, 255, 0.92);
+      --shadow-dark: rgba(163, 177, 198, 0.56);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, #F4F8FD 0%, transparent 42%),
+        radial-gradient(circle at 90% 92%, #DFE8F3 0%, transparent 45%),
+        var(--bg-canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Superfícies 3D táteis */
+    .neu-card {
+      background: linear-gradient(145deg, #F6F9FD, #E6EDF5);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      border-radius: 22px;
+      box-shadow:
+        10px 10px 22px var(--shadow-dark),
+        -8px -8px 18px var(--shadow-light),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .neu-card-sm {
+      background: linear-gradient(145deg, #F4F8FC, #E8EFF7);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: 16px;
+      box-shadow:
+        6px 6px 14px rgba(163, 177, 198, 0.45),
+        -5px -5px 12px rgba(255, 255, 255, 0.9);
+    }
+
+    .neu-inset {
+      background: #E4ECF4;
+      border: 1px solid rgba(163, 177, 198, 0.25);
+      border-radius: 14px;
+      box-shadow:
+        inset 4px 4px 8px rgba(163, 177, 198, 0.48),
+        inset -4px -4px 8px rgba(255, 255, 255, 0.85);
+      color: var(--ink);
+      transition: box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .neu-inset:focus {
+      outline: none;
+      border-color: rgba(59, 111, 182, 0.55);
+      box-shadow:
+        inset 3px 3px 7px rgba(163, 177, 198, 0.45),
+        inset -3px -3px 7px rgba(255, 255, 255, 0.9),
+        0 0 0 3px rgba(59, 111, 182, 0.14);
+    }
+
+    /* Botões físicos 3D */
+    .btn-3d {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      font-weight: 700;
+      border-radius: 14px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.1s ease, box-shadow 0.12s ease, filter 0.15s ease;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+    }
+
+    .btn-3d:hover { filter: brightness(1.03); }
+    .btn-3d:active { transform: translateY(2px); }
+
+    .btn-primary-3d {
+      background: linear-gradient(180deg, #4B82CC 0%, #3B6FB6 100%);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 4px 0 var(--accent-dark),
+        0 8px 16px rgba(59, 111, 182, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary-3d:active {
+      box-shadow: 0 2px 0 var(--accent-dark), 0 3px 8px rgba(59, 111, 182, 0.25);
+    }
+
+    .btn-emerald-3d {
+      background: linear-gradient(180deg, #27A17B 0%, #1F8A68 100%);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.25);
+      box-shadow:
+        0 4px 0 var(--emerald-dark),
+        0 8px 16px rgba(31, 138, 104, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .btn-emerald-3d:active {
+      box-shadow: 0 2px 0 var(--emerald-dark), 0 3px 8px rgba(31, 138, 104, 0.2);
+    }
+
+    .btn-rose-3d {
+      background: linear-gradient(180deg, #D2535F 0%, #C2414D 100%);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.25);
+      box-shadow:
+        0 4px 0 var(--rose-dark),
+        0 7px 14px rgba(194, 65, 77, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .btn-rose-3d:active {
+      box-shadow: 0 2px 0 var(--rose-dark), 0 3px 7px rgba(194, 65, 77, 0.2);
+    }
+
+    .btn-ghost-3d {
+      background: linear-gradient(145deg, #F6F9FD, #E6EDF6);
+      color: var(--ink);
+      box-shadow:
+        0 3px 0 rgba(163, 177, 198, 0.65),
+        5px 6px 12px rgba(163, 177, 198, 0.38),
+        -4px -4px 10px rgba(255, 255, 255, 0.92);
+    }
+    .btn-ghost-3d:active {
+      box-shadow: 0 1px 0 rgba(163, 177, 198, 0.6), inset 2px 2px 5px rgba(163, 177, 198, 0.35);
+    }
+
+    /* Navegação */
+    .nav-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      width: 100%;
+      padding: 0.72rem 0.95rem;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      border: 1px solid transparent;
+    }
+    .nav-pill:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.45);
+    }
+    .nav-pill.active {
+      color: var(--accent-dark);
+      background: linear-gradient(145deg, #F7FAFE, #E2ECF7);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow:
+        4px 4px 10px rgba(163, 177, 198, 0.45),
+        -3px -3px 8px rgba(255, 255, 255, 0.92);
+    }
+
+    .mobile-dock-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 0.45rem 0.35rem;
+      border-radius: 12px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      transition: all 0.14s ease;
+    }
+    .mobile-dock-btn.active {
+      color: var(--accent-dark);
+      background: linear-gradient(145deg, #F8FBFF, #DEE8F5);
+      box-shadow: inset 2px 2px 5px rgba(163, 177, 198, 0.35), -2px -2px 4px rgba(255, 255, 255, 0.85);
+    }
+
+    /* Barras de progresso 3D */
+    .progress-track-sm, .progress-track-lg {
+      width: 100%;
+      background: #DCE5F0;
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: inset 2px 2px 5px rgba(154, 170, 192, 0.52), inset -2px -2px 4px rgba(255, 255, 255, 0.85);
+    }
+    .progress-track-sm { height: 8px; }
+    .progress-track-lg { height: 13px; }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    /* Badges táteis */
+    .badge-3d {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      box-shadow: 2px 2px 5px rgba(163, 177, 198, 0.35), -2px -2px 4px rgba(255, 255, 255, 0.8);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(31, 42, 58, 0.42);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 60;
+    }
+    .modal-panel {
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(155deg, #F6F9FD, #E8EFF7);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      border-radius: 24px;
+      box-shadow: 0 24px 55px rgba(31, 42, 58, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    /* Tooltip D3 */
+    #chartTooltip {
+      position: fixed;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.12s ease;
+      background: rgba(31, 42, 58, 0.95);
+      color: #F4F8FC;
+      padding: 0.5rem 0.75rem;
+      border-radius: 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(31, 42, 58, 0.28);
+      z-index: 80;
+      white-space: nowrap;
+    }
+
+    /* Toast */
+    #toastContainer {
+      position: fixed;
+      right: 1rem;
+      bottom: 5.5rem;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+    @media (min-width: 1024px) {
+      #toastContainer { bottom: 1.5rem; }
+    }
+    .toast-item {
+      pointer-events: auto;
+      padding: 0.72rem 1rem;
+      border-radius: 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(31, 42, 58, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      animation: toastIn 0.2s ease;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .safe-pb { padding-bottom: 5.5rem; }
+    @media (min-width: 1024px) { .safe-pb { padding-bottom: 2rem; } }
+  </style>
+</head>
+<body>
+  <div id="chartTooltip"></div>
+  <div id="toastContainer"></div>
+  <div id="modalRoot"></div>
+
+  <div class="min-h-screen max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-3 lg:pt-5 safe-pb flex flex-col lg:flex-row gap-5">
+    <!-- Sidebar Desktop -->
+    <aside class="hidden lg:flex flex-col w-[290px] shrink-0 gap-4 sticky top-5 self-start">
+      <div class="neu-card p-5 flex flex-col gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-extrabold text-lg"
+               style="background: linear-gradient(145deg, #4B82CC, #2C5690); box-shadow: 4px 4px 10px rgba(59,111,182,0.35), -2px -2px 6px rgba(255,255,255,0.85);">
+            3D
+          </div>
+          <div>
+            <h1 class="font-extrabold text-[1.08rem] leading-tight tracking-tight">AutoCuidado 3D</h1>
+            <p class="text-xs text-[#5C6B80] font-medium">Gestão Veicular Inteligente</p>
+          </div>
+        </div>
+
+        <div id="sidebarSyncBadge"></div>
+
+        <div id="sidebarCarPanel" class="flex flex-col gap-3"></div>
+      </div>
+
+      <nav class="neu-card p-3 flex flex-col gap-1.5" aria-label="Navegação principal">
+        <button class="nav-pill" data-tab="dashboard" onclick="switchTab('dashboard')">📊 <span>Visão Geral</span></button>
+        <button class="nav-pill" data-tab="expenses" onclick="switchTab('expenses')">🧮 <span>Cálculos &amp; Gastos</span></button>
+        <button class="nav-pill" data-tab="revisions" onclick="switchTab('revisions')">🔧 <span>Revisões</span></button>
+        <button class="nav-pill" data-tab="problems" onclick="switchTab('problems')">⚠️ <span>Problemas</span></button>
+        <button class="nav-pill" data-tab="history" onclick="switchTab('history')">📜 <span>Histórico</span></button>
+        <button class="nav-pill" data-tab="garage" onclick="switchTab('garage')">🚗 <span>Garagem &amp; Backup</span></button>
+      </nav>
+    </aside>
+
+    <!-- Header Mobile -->
+    <header class="lg:hidden neu-card p-3.5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white font-extrabold text-sm"
+               style="background: linear-gradient(145deg, #4B82CC, #2C5690);">
+            3D
+          </div>
+          <div class="min-w-0">
+            <div class="font-extrabold text-sm leading-tight truncate">AutoCuidado 3D</div>
+            <div id="mobileSyncBadge" class="mt-0.5"></div>
+          </div>
+        </div>
+        <button onclick="openOdometerModal()" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs">
+          📍 <span id="mobileOdoText">0 km</span>
+        </button>
+      </div>
+      <div id="mobileCarBanner" class="flex flex-col gap-2"></div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main id="mainContent" class="flex-1 min-w-0 flex flex-col gap-5"></main>
+  </div>
+
+  <!-- Dock Mobile -->
+  <nav class="lg:hidden fixed bottom-2.5 left-2.5 right-2.5 z-40 neu-card p-1.5 grid grid-cols-6 gap-1" aria-label="Navegação móvel">
+    <button class="mobile-dock-btn" data-tab="dashboard" onclick="switchTab('dashboard')"><span>📊</span><span>Início</span></button>
+    <button class="mobile-dock-btn" data-tab="expenses" onclick="switchTab('expenses')"><span>🧮</span><span>Gastos</span></button>
+    <button class="mobile-dock-btn" data-tab="revisions" onclick="switchTab('revisions')"><span>🔧</span><span>Revisão</span></button>
+    <button class="mobile-dock-btn" data-tab="problems" onclick="switchTab('problems')"><span>⚠️</span><span>Defeitos</span></button>
+    <button class="mobile-dock-btn" data-tab="history" onclick="switchTab('history')"><span>📜</span><span>Hist.</span></button>
+    <button class="mobile-dock-btn" data-tab="garage" onclick="switchTab('garage')"><span>🚗</span><span>Garagem</span></button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'autocuidado3d_state_v2';
+    const SYNC_KEY_STORAGE = 'autocuidado3d_sync_key';
+    const API_ENDPOINT = '/api/state';
+    const SCHEMA_VERSION = 2;
+    const MAX_MANUAL_FILE_BYTES = 12 * 1024 * 1024;
+
+    const CATEGORIES = [
+      'Combustível',
+      'Revisão',
+      'Manutenção',
+      'Documentação',
+      'Seguro',
+      'Estacionamento',
+      'Limpeza',
+      'Acessórios',
+      'Outros'
+    ];
+
+    const CATEGORY_COLORS = {
+      'Combustível': '#3B6FB6',
+      'Revisão': '#1F8A68',
+      'Manutenção': '#C47F17',
+      'Documentação': '#6D5BD0',
+      'Seguro': '#2B8A9E',
+      'Estacionamento': '#7A8BA0',
+      'Limpeza': '#3D9E9E',
+      'Acessórios': '#9B5F9E',
+      'Outros': '#94A3B8'
+    };
+
+    const PROBLEM_AREAS = [
+      'Motor',
+      'Suspensão',
+      'Freios',
+      'Elétrica',
+      'Transmissão',
+      'Pneus / Rodas',
+      'Ar-condicionado',
+      'Carroceria / Estética',
+      'Interior',
+      'Outros'
+    ];
+
+    const MANUAL_DATABASE = [
+      {
+        keys: ['clio'],
+        label: 'Renault Clio 1.0 / 1.6 16V (referência típica)',
+        oil: '5W-30 ou 10W-40 semissintético/sintético ACEA A3/B4 (confira ano/motor)',
+        oilLiters: '4,0 L (1.0 16V D4D) / 4,8 L (1.6 16V K4M)',
+        tires: '30 PSI dianteiros / 28 PSI traseiros (uso urbano)',
+        brakeFluid: 'DOT 4 (troca a cada 24 meses)',
+        coolant: 'Glaceol Type D / aditivo orgânico etilenoglicol (24–48 meses)',
+        timing: 'Correia dentada (atenção crítica: 50.000–60.000 km ou 4–5 anos)',
+        sparkPlugs: 'Troca preventiva entre 30.000 e 40.000 km',
+        battery: '45 Ah a 60 Ah (conforme opcionais)',
+        tank: '50 L',
+        fuelConsumptionGas: 13.8,
+        fuelConsumptionEth: 9.5,
+        attentionPoints: [
+          'Inspecionar correia dentada, tensor e bomba d’água rigorosamente por tempo e km.',
+          'Conferir coxim inferior do motor (raquete) e vazamentos leves na tampa de válvulas.',
+          'Verificar estado da bobina/cabos de vela caso haja falha em marcha lenta.'
+        ],
+        revisions: [
+          { title: 'Óleo do motor e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 340, priority: 'high' },
+          { title: 'Filtro de ar do motor e filtro de combustível', intervalKm: 10000, intervalMonths: 12, estCost: 130, priority: 'medium' },
+          { title: 'Alinhamento, balanceamento e rodízio', intervalKm: 10000, intervalMonths: 12, estCost: 190, priority: 'medium' },
+          { title: 'Filtro de cabine (ar-condicionado)', intervalKm: 15000, intervalMonths: 12, estCost: 90, priority: 'low' },
+          { title: 'Velas de ignição', intervalKm: 40000, intervalMonths: 36, estCost: 220, priority: 'medium' },
+          { title: 'Fluido de freio DOT 4', intervalKm: 40000, intervalMonths: 24, estCost: 170, priority: 'high' },
+          { title: 'Kit correia dentada + tensor + bomba d’água', intervalKm: 60000, intervalMonths: 48, estCost: 1250, priority: 'high' },
+          { title: 'Líquido de arrefecimento', intervalKm: 60000, intervalMonths: 36, estCost: 260, priority: 'medium' }
+        ]
+      },
+      {
+        keys: ['hb20'],
+        label: 'Hyundai HB20 1.0 / 1.6 (referência típica)',
+        oil: '5W-30 sintético API SP / ILSAC GF-6 (verifique ano no manual)',
+        oilLiters: '3,0 L (1.0 Kappa) / 3,6 L (1.6 Gamma)',
+        tires: '32 PSI dianteiros / 32 PSI traseiros',
+        brakeFluid: 'DOT 4 (troca a cada 24 meses)',
+        coolant: 'Aditivo orgânico longa duração (verificar nível e pH)',
+        timing: 'Corrente de comando (inspeção auditiva e tensão em revisões maiores)',
+        sparkPlugs: '40.000 km (comuns) ou 100.000 km (iridium turbo)',
+        battery: '45 Ah a 60 Ah',
+        tank: '50 L',
+        fuelConsumptionGas: 13.5,
+        fuelConsumptionEth: 9.6,
+        attentionPoints: [
+          'Em uso severo (trânsito urbano pesado), reduza o intervalo de óleo pela metade.',
+          'Conferir folgas de suspensão dianteira (bieletas e buchas) a cada revisão.',
+          'Manter limpeza periódica do corpo de borboleta e sistema de partida a frio quando aplicável.'
+        ],
+        revisions: [
+          { title: 'Óleo do motor e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 390, priority: 'high' },
+          { title: 'Filtro de ar e filtro de combustível', intervalKm: 10000, intervalMonths: 12, estCost: 150, priority: 'medium' },
+          { title: 'Alinhamento e balanceamento', intervalKm: 10000, intervalMonths: 12, estCost: 190, priority: 'medium' },
+          { title: 'Filtro de ar-condicionado', intervalKm: 20000, intervalMonths: 12, estCost: 95, priority: 'low' },
+          { title: 'Fluido de freio DOT 4', intervalKm: 40000, intervalMonths: 24, estCost: 185, priority: 'high' },
+          { title: 'Velas de ignição', intervalKm: 40000, intervalMonths: 36, estCost: 280, priority: 'medium' },
+          { title: 'Fluido de arrefecimento', intervalKm: 60000, intervalMonths: 48, estCost: 290, priority: 'medium' }
+        ]
+      },
+      {
+        keys: ['onix', 'prisma'],
+        label: 'Chevrolet Onix / Prisma 1.0 / 1.4 / Turbo (referência típica)',
+        oil: '0W-20 (Turbo) ou 5W-30 (Aspirado) dexos1 Gen 3 — conferir ano exato',
+        oilLiters: '3,5 L (SPE/4) / 3,75 L (CSS Prime)',
+        tires: '35 PSI dianteiros / 32 PSI traseiros (conferir etiqueta da porta)',
+        brakeFluid: 'DOT 4 (troca a cada 24 meses)',
+        coolant: 'ACDelco orgânico laranja (50/50 com água desmineralizada)',
+        timing: 'Correia dentada (atenção máxima à norma dexos1 em motores banhados a óleo)',
+        sparkPlugs: '40.000 km a 60.000 km',
+        battery: '50 Ah a 60 Ah (AGM/EFB em versões Start-Stop)',
+        tank: '44 L a 54 L',
+        fuelConsumptionGas: 13.9,
+        fuelConsumptionEth: 9.8,
+        attentionPoints: [
+          'Nos modelos com correia banhada a óleo, nunca misture óleo fora da especificação dexos1.',
+          'Verifique reservatório de expansão e mangueiras quanto a ressecamento ou microvazamentos.',
+          'Monitore desgaste de pastilhas e discos dianteiros a cada 10.000 km.'
+        ],
+        revisions: [
+          { title: 'Óleo dexos1 e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 420, priority: 'high' },
+          { title: 'Filtro de combustível e filtro de ar', intervalKm: 10000, intervalMonths: 12, estCost: 155, priority: 'medium' },
+          { title: 'Alinhamento, balanceamento e rodízio', intervalKm: 10000, intervalMonths: 12, estCost: 195, priority: 'medium' },
+          { title: 'Filtro de cabine', intervalKm: 20000, intervalMonths: 12, estCost: 100, priority: 'low' },
+          { title: 'Fluido de freio DOT 4', intervalKm: 40000, intervalMonths: 24, estCost: 190, priority: 'high' },
+          { title: 'Velas de ignição', intervalKm: 50000, intervalMonths: 48, estCost: 310, priority: 'medium' },
+          { title: 'Inspeção/Troca de correia dentada', intervalKm: 100000, intervalMonths: 60, estCost: 1650, priority: 'high' }
+        ]
+      },
+      {
+        keys: ['gol', 'voyage', 'polo', 'virtus', 'fox', 'up'],
+        label: 'Volkswagen (EA111 / EA211 — referência típica)',
+        oil: '5W-40 VW 502 00 ou 0W-20 VW 508 88 (conferir manual do ano/motor)',
+        oilLiters: '4,0 L (média)',
+        tires: '30 a 33 PSI',
+        brakeFluid: 'DOT 4 (a cada 24 meses)',
+        coolant: 'Aditivo G12 / G13 (orgânico rosa/violeta)',
+        timing: 'Correia dentada (verificar especificação EA111 vs EA211)',
+        sparkPlugs: '40.000 km a 60.000 km',
+        battery: '45 Ah a 60 Ah',
+        tank: '50 L a 55 L',
+        fuelConsumptionGas: 13.6,
+        fuelConsumptionEth: 9.4,
+        attentionPoints: [
+          'Siga estritamente a norma VW indicada na etiqueta do cofre e no manual.',
+          'Observe ruído metálico a frio e nível do reservatório de arrefecimento.',
+          'Inspecione coifas de homocinética e amortecedores periodicamente.'
+        ],
+        revisions: [
+          { title: 'Óleo e filtro de óleo (norma VW)', intervalKm: 10000, intervalMonths: 12, estCost: 430, priority: 'high' },
+          { title: 'Filtros de ar e combustível', intervalKm: 10000, intervalMonths: 12, estCost: 160, priority: 'medium' },
+          { title: 'Alinhamento e balanceamento', intervalKm: 10000, intervalMonths: 12, estCost: 195, priority: 'medium' },
+          { title: 'Filtro de cabine (pólen)', intervalKm: 20000, intervalMonths: 12, estCost: 95, priority: 'low' },
+          { title: 'Fluido de freio DOT 4', intervalKm: 30000, intervalMonths: 24, estCost: 185, priority: 'high' },
+          { title: 'Velas de ignição', intervalKm: 40000, intervalMonths: 36, estCost: 290, priority: 'medium' },
+          { title: 'Kit correia dentada e correia de acessórios', intervalKm: 60000, intervalMonths: 48, estCost: 1350, priority: 'high' }
+        ]
+      },
+      {
+        keys: ['corolla', 'etios', 'yaris'],
+        label: 'Toyota Corolla / Yaris / Etios (referência típica)',
+        oil: '0W-20 ou 5W-30 sintético API SP / ILSAC GF-6',
+        oilLiters: '3,6 L a 4,2 L',
+        tires: '30 a 33 PSI',
+        brakeFluid: 'DOT 3 ou DOT 4 (conferir tampa/manual)',
+        coolant: 'Super Long Life Coolant rosa',
+        timing: 'Corrente de comando',
+        sparkPlugs: '100.000 km (iridium) ou 40.000 km (convencionais)',
+        battery: '45 Ah a 60 Ah',
+        tank: '45 L a 60 L',
+        fuelConsumptionGas: 13.0,
+        fuelConsumptionEth: 9.0,
+        attentionPoints: [
+          'Em câmbio CVT, acompanhe a saúde do fluido conforme recomendação de uso severo.',
+          'Verifique periodicamente o filtro do sistema híbrido (se aplicável).',
+          'Mantenha rodízio de pneus e alinhamento em dia.'
+        ],
+        revisions: [
+          { title: 'Óleo do motor e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 480, priority: 'high' },
+          { title: 'Filtro de ar e cabine', intervalKm: 20000, intervalMonths: 12, estCost: 170, priority: 'low' },
+          { title: 'Alinhamento, balanceamento e rodízio', intervalKm: 10000, intervalMonths: 12, estCost: 210, priority: 'medium' },
+          { title: 'Fluido de freio', intervalKm: 40000, intervalMonths: 24, estCost: 210, priority: 'high' },
+          { title: 'Inspeção/troca fluido CVT', intervalKm: 60000, intervalMonths: 48, estCost: 950, priority: 'high' },
+          { title: 'Velas de ignição', intervalKm: 100000, intervalMonths: 72, estCost: 560, priority: 'medium' }
+        ]
+      },
+      {
+        keys: ['civic', 'fit', 'city', 'hr-v', 'hrv'],
+        label: 'Honda Civic / Fit / City / HR-V (referência típica)',
+        oil: '0W-20 sintético API SP / ILSAC GF-6',
+        oilLiters: '3,6 L a 4,2 L',
+        tires: '30 a 32 PSI',
+        brakeFluid: 'DOT 3 ou DOT 4 (conferir manual)',
+        coolant: 'Fluido de arrefecimento azul longa duração',
+        timing: 'Corrente de comando',
+        sparkPlugs: '40.000 km a 100.000 km (iridium)',
+        battery: '45 Ah a 60 Ah',
+        tank: '45 L a 56 L',
+        fuelConsumptionGas: 12.8,
+        fuelConsumptionEth: 8.9,
+        attentionPoints: [
+          'Acompanhe troca preventiva do fluido de transmissão automática/CVT (HCF-2/ATF).',
+          'Confira regulagem de folga de válvulas nos motores Honda com quilometragem elevada.',
+          'Verifique buchas de bandeja e coxins do motor.'
+        ],
+        revisions: [
+          { title: 'Óleo 0W-20 e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 490, priority: 'high' },
+          { title: 'Alinhamento e balanceamento', intervalKm: 10000, intervalMonths: 12, estCost: 210, priority: 'medium' },
+          { title: 'Filtro de ar e filtro de cabine', intervalKm: 20000, intervalMonths: 12, estCost: 185, priority: 'low' },
+          { title: 'Fluido de freio', intervalKm: 40000, intervalMonths: 24, estCost: 210, priority: 'high' },
+          { title: 'Fluido de câmbio CVT/ATF', intervalKm: 40000, intervalMonths: 36, estCost: 680, priority: 'high' },
+          { title: 'Velas de ignição', intervalKm: 80000, intervalMonths: 60, estCost: 490, priority: 'medium' }
+        ]
+      },
+      {
+        keys: ['argo', 'cronos', 'mobi', 'uno', 'strada', 'toro', 'palio'],
+        label: 'Fiat Argo / Mobi / Strada / Uno / Palio (referência típica)',
+        oil: '0W-20 (Firefly) ou 5W-30/15W-40 (Fire — confirmar no manual)',
+        oilLiters: '2,7 L a 3,5 L',
+        tires: '30 a 35 PSI',
+        brakeFluid: 'DOT 4 (a cada 24 meses)',
+        coolant: 'Aditivo orgânico concentrado diluído 50/50',
+        timing: 'Corrente (Firefly) ou Correia dentada (Fire / E.torQ correia/corrente)',
+        sparkPlugs: '30.000 km a 40.000 km',
+        battery: '45 Ah a 60 Ah',
+        tank: '47 L a 55 L',
+        fuelConsumptionGas: 13.4,
+        fuelConsumptionEth: 9.5,
+        attentionPoints: [
+          'Confira se seu motor é Fire (correia dentada) ou Firefly (corrente de comando).',
+          'Mantenha o nível de óleo sempre monitorado em motores acima de 80.000 km.',
+          'Verifique coifas e componentes de suspensão dianteira.'
+        ],
+        revisions: [
+          { title: 'Óleo do motor e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 370, priority: 'high' },
+          { title: 'Filtros de ar e combustível', intervalKm: 10000, intervalMonths: 12, estCost: 145, priority: 'medium' },
+          { title: 'Alinhamento e balanceamento', intervalKm: 10000, intervalMonths: 12, estCost: 190, priority: 'medium' },
+          { title: 'Filtro de cabine', intervalKm: 20000, intervalMonths: 12, estCost: 90, priority: 'low' },
+          { title: 'Fluido de freio DOT 4', intervalKm: 40000, intervalMonths: 24, estCost: 175, priority: 'high' },
+          { title: 'Velas de ignição', intervalKm: 40000, intervalMonths: 36, estCost: 240, priority: 'medium' }
+        ]
+      }
+    ];
+
+    const GENERIC_MANUAL_TEMPLATE = {
+      label: 'Plano padrão multimarcas (confira no manual oficial)',
+      oil: 'Conforme viscosidade e norma API/ACEA especificada na tampa/manual',
+      oilLiters: '3,5 L a 4,5 L (confirmar com vareta e manual)',
+      tires: '30 a 33 PSI (conferir etiqueta na coluna da porta/tampa do tanque)',
+      brakeFluid: 'DOT 4 (substituição recomendada a cada 24 meses)',
+      coolant: 'Aditivo orgânico específico diluído com água desmineralizada',
+      timing: 'Confirmar se utiliza correia dentada ou corrente de comando',
+      sparkPlugs: '30.000 a 60.000 km (depende do tipo de eletrodo)',
+      battery: '45 Ah a 60 Ah',
+      tank: '45 L a 55 L',
+      fuelConsumptionGas: 12.5,
+      fuelConsumptionEth: 8.7,
+      attentionPoints: [
+        'Anexe o arquivo .txt do manual ou ajuste os campos com os dados do livrete oficial do veículo.',
+        'Em uso severo (trânsito intenso, trajetos curtos, poeira), antecipe trocas de óleo e filtros.',
+        'Conferir pastilhas, pneus e luzes de advertência a cada revisão.'
+      ],
+      revisions: [
+        { title: 'Óleo do motor e filtro de óleo', intervalKm: 10000, intervalMonths: 12, estCost: 390, priority: 'high' },
+        { title: 'Filtro de ar do motor e combustível', intervalKm: 10000, intervalMonths: 12, estCost: 150, priority: 'medium' },
+        { title: 'Alinhamento, balanceamento e rodízio', intervalKm: 10000, intervalMonths: 12, estCost: 195, priority: 'medium' },
+        { title: 'Filtro de cabine (ar-condicionado)', intervalKm: 20000, intervalMonths: 12, estCost: 95, priority: 'low' },
+        { title: 'Fluido de freio DOT 4', intervalKm: 40000, intervalMonths: 24, estCost: 185, priority: 'high' },
+        { title: 'Velas de ignição', intervalKm: 40000, intervalMonths: 36, estCost: 270, priority: 'medium' },
+        { title: 'Líquido de arrefecimento', intervalKm: 60000, intervalMonths: 48, estCost: 280, priority: 'medium' }
+      ]
+    };
+
+    /* Utilitários */
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function toNum(value, fallback = 0) {
+      if (value === null || value === undefined || value === '') return fallback;
+      const n = Number(String(value).replace(',', '.'));
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function formatBRL(value) {
+      return toNum(value, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatKm(value) {
+      return `${Math.round(toNum(value, 0)).toLocaleString('pt-BR')} km`;
+    }
+
+    function todayISO() {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+    }
+
+    function shiftMonthsISO(iso, deltaMonths) {
+      const d = iso ? new Date(`${iso}T12:00:00`) : new Date();
+      if (Number.isNaN(d.getTime())) return todayISO();
+      d.setMonth(d.getMonth() + deltaMonths);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function formatDateBR(iso) {
+      if (!iso || typeof iso !== 'string') return '—';
+      const parts = iso.slice(0, 10).split('-');
+      if (parts.length !== 3) return escapeHtml(iso);
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function daysBetween(fromISO, toISO) {
+      const a = new Date(`${fromISO}T12:00:00`);
+      const b = new Date(`${toISO}T12:00:00`);
+      if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+      return Math.round((b.getTime() - a.getTime()) / 86400000);
+    }
+
+    function triggerDownload(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'background:#1F8A68;color:#fff;',
+        error: 'background:#C2414D;color:#fff;',
+        warn: 'background:#C47F17;color:#fff;',
+        info: 'background:#24344B;color:#F5F8FC;'
+      };
+      el.className = 'toast-item';
+      el.style.cssText = styles[type] || styles.info;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function hideChartTooltip() {
+      const tip = document.getElementById('chartTooltip');
+      if (tip) tip.style.opacity = '0';
+    }
+
+    /* Dados iniciais demonstrativos */
+    function createDemoData() {
+      const now = todayISO();
+      const m1 = shiftMonthsISO(now, -1);
+      const m2 = shiftMonthsISO(now, -2);
+      const m3 = shiftMonthsISO(now, -3);
+      const m4 = shiftMonthsISO(now, -4);
+      const m7 = shiftMonthsISO(now, -7);
+      const m10 = shiftMonthsISO(now, -10);
+      const m19 = shiftMonthsISO(now, -19);
+
+      const manual = lookupManualData('Hyundai HB20 1.0 Comfort', '2022', 'Flex');
+
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        activeCarId: 'car_demo_1',
+        updatedAt: new Date().toISOString(),
+        cars: [
+          {
+            id: 'car_demo_1',
+            name: 'Hyundai HB20 1.0 Comfort',
+            year: '2022',
+            plate: 'RJB4A22',
+            fuel: 'Flex',
+            odometer: 42380,
+            color: 'Cinza Silk',
+            notes: formatTechnicalNotesFromManual(manual),
+            manual,
+            records: [
+              { id: 'rec_1', date: m4, category: 'Combustível', description: 'Gasolina aditivada (tanque cheio)', amount: 268.40, odometer: 39820, liters: 44.0, pricePerLiter: 6.10, fuelType: 'Gasolina', tankFull: true, place: 'Posto Shell' },
+              { id: 'rec_2', date: m3, category: 'Combustível', description: 'Gasolina comum (tanque cheio)', amount: 256.20, odometer: 40415, liters: 42.0, pricePerLiter: 6.10, fuelType: 'Gasolina', tankFull: true, place: 'Posto Ipiranga' },
+              { id: 'rec_3', date: m3, category: 'Limpeza', description: 'Lavagem completa + higienização', amount: 85.00, odometer: 40500, liters: 0, pricePerLiter: 0, fuelType: '', tankFull: false, place: 'Auto Estética' },
+              { id: 'rec_4', date: m2, category: 'Revisão', description: 'Revisão 40.000 km (óleo + filtros)', amount: 540.00, odometer: 40990, liters: 0, pricePerLiter: 0, fuelType: '', tankFull: false, place: 'Oficina Central' },
+              { id: 'rec_5', date: m2, category: 'Combustível', description: 'Etanol (tanque cheio)', amount: 174.00, odometer: 41350, liters: 40.0, pricePerLiter: 4.35, fuelType: 'Etanol', tankFull: true, place: 'Posto BR' },
+              { id: 'rec_6', date: m1, category: 'Seguro', description: 'Parcela seguro auto', amount: 215.00, odometer: 41680, liters: 0, pricePerLiter: 0, fuelType: '', tankFull: false, place: 'Seguradora' },
+              { id: 'rec_7', date: m1, category: 'Combustível', description: 'Gasolina comum (tanque cheio)', amount: 253.80, odometer: 41910, liters: 41.0, pricePerLiter: 6.19, fuelType: 'Gasolina', tankFull: true, place: 'Posto Shell' },
+              { id: 'rec_8', date: now, category: 'Estacionamento', description: 'Mensalidade estacionamento centro', amount: 160.00, odometer: 42380, liters: 0, pricePerLiter: 0, fuelType: '', tankFull: false, place: 'Garagem Centro' }
+            ],
+            revisions: [
+              { id: 'rev_1', title: 'Óleo do motor e filtro de óleo', intervalKm: 10000, intervalMonths: 12, lastKm: 40990, lastDate: m2, estCost: 390, priority: 'high', fromManual: true, notes: 'Usar 5W-30 sintético API SP.' },
+              { id: 'rev_2', title: 'Filtro de ar e combustível', intervalKm: 10000, intervalMonths: 12, lastKm: 40990, lastDate: m2, estCost: 150, priority: 'medium', fromManual: true, notes: '' },
+              { id: 'rev_3', title: 'Alinhamento e balanceamento', intervalKm: 10000, intervalMonths: 12, lastKm: 33200, lastDate: m7, estCost: 190, priority: 'medium', fromManual: true, notes: 'Fazer rodízio dos pneus.' },
+              { id: 'rev_4', title: 'Filtro de cabine', intervalKm: 20000, intervalMonths: 12, lastKm: 29500, lastDate: m10, estCost: 95, priority: 'low', fromManual: true, notes: '' },
+              { id: 'rev_5', title: 'Fluido de freio DOT 4', intervalKm: 40000, intervalMonths: 24, lastKm: 18500, lastDate: m19, estCost: 185, priority: 'high', fromManual: true, notes: 'Trocar por tempo mesmo sem atingir 40 mil km.' }
+            ],
+            problems: [
+              { id: 'prob_1', title: 'Rangido leve ao esterçar em baixa velocidade', area: 'Suspensão', urgency: 'medium', status: 'open', estCost: 320, date: m1, notes: 'Checar coxim e batente dianteiro esquerdo.' },
+              { id: 'prob_2', title: 'Palheta traseira ressecada', area: 'Carroceria / Estética', urgency: 'low', status: 'scheduled', estCost: 65, date: now, notes: 'Comprar medida compatível no próximo fim de semana.' },
+              { id: 'prob_3', title: 'Lâmpada do farolete queimada', area: 'Elétrica', urgency: 'high', status: 'resolved', estCost: 45, date: m3, resolvedDate: m2, notes: 'Substituído par de lâmpadas W5W.' }
+            ]
+          }
+        ]
+      };
+    }
+
+    function normalizeCar(raw) {
+      return {
+        id: raw && typeof raw.id === 'string' ? raw.id : uid('car'),
+        name: raw && raw.name ? String(raw.name).trim() : 'Veículo sem nome',
+        year: raw && raw.year ? String(raw.year).trim() : '',
+        plate: raw && raw.plate ? String(raw.plate).trim().toUpperCase() : '',
+        fuel: raw && raw.fuel ? String(raw.fuel).trim() : 'Flex',
+        odometer: Math.max(0, Math.round(toNum(raw && raw.odometer, 0))),
+        color: raw && raw.color ? String(raw.color).trim() : '',
+        notes: raw && raw.notes ? String(raw.notes) : '',
+        manual: raw && raw.manual && typeof raw.manual === 'object' ? raw.manual : null,
+        records: Array.isArray(raw && raw.records) ? raw.records.map((r) => ({
+          id: r.id || uid('rec'),
+          date: typeof r.date === 'string' ? r.date.slice(0, 10) : todayISO(),
+          category: CATEGORIES.includes(r.category) ? r.category : 'Outros',
+          description: String(r.description || ''),
+          amount: Math.max(0, toNum(r.amount, 0)),
+          odometer: Math.max(0, Math.round(toNum(r.odometer, 0))),
+          liters: Math.max(0, toNum(r.liters, 0)),
+          pricePerLiter: Math.max(0, toNum(r.pricePerLiter, 0)),
+          fuelType: String(r.fuelType || ''),
+          tankFull: Boolean(r.tankFull),
+          place: String(r.place || '')
+        })) : [],
+        revisions: Array.isArray(raw && raw.revisions) ? raw.revisions.map((v) => ({
+          id: v.id || uid('rev'),
+          title: String(v.title || 'Revisão'),
+          intervalKm: Math.max(0, Math.round(toNum(v.intervalKm, 0))),
+          intervalMonths: Math.max(0, Math.round(toNum(v.intervalMonths, 0))),
+          lastKm: Math.max(0, Math.round(toNum(v.lastKm, 0))),
+          lastDate: typeof v.lastDate === 'string' ? v.lastDate.slice(0, 10) : '',
+          estCost: Math.max(0, toNum(v.estCost, 0)),
+          priority: ['high', 'medium', 'low'].includes(v.priority) ? v.priority : 'medium',
+          fromManual: Boolean(v.fromManual),
+          notes: String(v.notes || '')
+        })) : [],
+        problems: Array.isArray(raw && raw.problems) ? raw.problems.map((p) => ({
+          id: p.id || uid('prob'),
+          title: String(p.title || 'Problema'),
+          area: PROBLEM_AREAS.includes(p.area) ? p.area : 'Outros',
+          urgency: ['high', 'medium', 'low'].includes(p.urgency) ? p.urgency : 'medium',
+          status: ['open', 'scheduled', 'resolved'].includes(p.status) ? p.status : 'open',
+          estCost: Math.max(0, toNum(p.estCost, 0)),
+          date: typeof p.date === 'string' ? p.date.slice(0, 10) : todayISO(),
+          resolvedDate: typeof p.resolvedDate === 'string' ? p.resolvedDate.slice(0, 10) : '',
+          notes: String(p.notes || '')
+        })) : []
+      };
+    }
+
+    function normalizeState(parsed) {
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.cars)) {
+        return createDemoData();
+      }
+      const cars = parsed.cars.map(normalizeCar);
+      const activeCarId = cars.some((c) => c.id === parsed.activeCarId)
+        ? parsed.activeCarId
+        : (cars[0] ? cars[0].id : null);
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        activeCarId,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+        cars
+      };
+    }
+
+    /* Estado global e filtros */
+    let state = createDemoData();
+    let currentTab = 'dashboard';
+    let expensePeriod = 'all';
+    let revisionFilter = 'all';
+    let problemFilter = 'all';
+    let problemUrgencyFilter = 'all';
+    let historyFilter = { search: '', category: 'all', sort: 'date_desc' };
+    let syncStatus = 'local'; // local | syncing | synced | unconfigured | error
+    let syncTimer = null;
+    let draftManualData = null;
+
+    function getActiveCar() {
+      if (!state.cars.length) return null;
+      return state.cars.find((c) => c.id === state.activeCarId) || state.cars[0];
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state = createDemoData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return;
+        }
+        state = normalizeState(JSON.parse(raw));
+      } catch {
+        state = createDemoData();
+      }
+    }
+
+    function getSyncHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      const key = localStorage.getItem(SYNC_KEY_STORAGE) || '';
+      if (key.trim()) headers['x-sync-key'] = key.trim();
+      return headers;
+    }
+
+    function syncBadgeHtml() {
+      const map = {
+        synced: { text: 'Nuvem sincronizada', cls: 'bg-[#DFF5EC] text-[#166B50]' },
+        syncing: { text: 'Sincronizando...', cls: 'bg-[#DCE8F8] text-[#2C5690]' },
+        unconfigured: { text: 'Modo local (sem Redis)', cls: 'bg-[#F8ECD5] text-[#8F5C0E]' },
+        error: { text: 'Offline / erro sync', cls: 'bg-[#F9E1E3] text-[#9B303A]' },
+        local: { text: 'Salvo neste dispositivo', cls: 'bg-[#E6EDF5] text-[#4B5A70]' }
+      };
+      const item = map[syncStatus] || map.local;
+      return `<span class="badge-3d ${item.cls}">● ${item.text}</span>`;
+    }
+
+    function updateSyncUI() {
+      const s = document.getElementById('sidebarSyncBadge');
+      const m = document.getElementById('mobileSyncBadge');
+      const html = syncBadgeHtml();
+      if (s) s.innerHTML = html;
+      if (m) m.innerHTML = html;
+    }
+
+    function saveState(options = {}) {
+      state.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        showToast('Espaço local insuficiente para salvar dados.', 'error');
+      }
+      if (!options.skipSync) {
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => syncToCloud(false), 900);
+      }
+    }
+
+    async function fetchCloudState(manual = false) {
+      try {
+        syncStatus = 'syncing';
+        updateSyncUI();
+        const res = await fetch(API_ENDPOINT, {
+          method: 'GET',
+          headers: getSyncHeaders()
+        });
+        if (res.status === 503) {
+          syncStatus = 'unconfigured';
+          updateSyncUI();
+          if (manual) showToast('Configure UPSTASH_REDIS/KV no Vercel para ativar a nuvem.', 'warn');
+          return;
+        }
+        if (res.status === 401) {
+          syncStatus = 'error';
+          updateSyncUI();
+          if (manual) showToast('Chave SYNC_SECRET inválida na aba Garagem & Backup.', 'error');
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json && json.state) {
+          const remoteTime = new Date(json.state.updatedAt || 0).getTime();
+          const localTime = new Date(state.updatedAt || 0).getTime();
+          if (manual || remoteTime > localTime) {
+            state = normalizeState(json.state);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+            if (manual) showToast('Dados carregados da nuvem!', 'success');
+          }
+        } else if (manual) {
+          await syncToCloud(true);
+          return;
+        }
+        syncStatus = 'synced';
+        updateSyncUI();
+      } catch {
+        syncStatus = 'local';
+        updateSyncUI();
+        if (manual) showToast('Não foi possível conectar ao /api/state.', 'warn');
+      }
+    }
+
+    async function syncToCloud(manual = false) {
+      try {
+        syncStatus = 'syncing';
+        updateSyncUI();
+        const res = await fetch(API_ENDPOINT, {
+          method: 'POST',
+          headers: getSyncHeaders(),
+          body: JSON.stringify({ state })
+        });
+        if (res.status === 503) {
+          syncStatus = 'unconfigured';
+          updateSyncUI();
+          if (manual) showToast('Redis/KV não configurado na Vercel; salvo localmente.', 'warn');
+          return;
+        }
+        if (res.status === 401) {
+          syncStatus = 'error';
+          updateSyncUI();
+          if (manual) showToast('Chave SYNC_SECRET inválida ou ausente.', 'error');
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        syncStatus = 'synced';
+        updateSyncUI();
+        if (manual) showToast('Sincronizado com sucesso na nuvem!', 'success');
+      } catch {
+        syncStatus = 'local';
+        updateSyncUI();
+        if (manual) showToast('Sem conexão com o servidor; dados mantidos localmente.', 'warn');
+      }
+    }
+
+    /* Manual e especificações */
+    function lookupManualData(modelText, year = '', fuel = 'Flex') {
+      const normalized = `${modelText || ''} ${year || ''} ${fuel || ''}`.toLowerCase();
+      const found = MANUAL_DATABASE.find((entry) =>
+        entry.keys.some((k) => normalized.includes(k))
+      );
+      const base = found || GENERIC_MANUAL_TEMPLATE;
+      return {
+        label: base.label,
+        source: found ? 'Base de referência brasileira (confira no manual oficial)' : 'Padrão multimarcas (confira no manual oficial)',
+        fetchedAt: todayISO(),
+        oil: base.oil,
+        oilLiters: base.oilLiters,
+        tires: base.tires,
+        brakeFluid: base.brakeFluid,
+        coolant: base.coolant,
+        timing: base.timing,
+        sparkPlugs: base.sparkPlugs,
+        battery: base.battery,
+        tank: base.tank,
+        fuelConsumptionGas: base.fuelConsumptionGas,
+        fuelConsumptionEth: base.fuelConsumptionEth,
+        attentionPoints: [...base.attentionPoints],
+        revisions: base.revisions.map((r) => ({ ...r }))
+      };
+    }
+
+    function parseManualTextFile(text, baseManual) {
+      const m = { ...baseManual, attentionPoints: [...baseManual.attentionPoints], revisions: baseManual.revisions.map((r) => ({ ...r })) };
+      const oilMatch = text.match(/(\b[0512]0?W[-\s]?[2345]0\b)/i);
+      if (oilMatch) m.oil = `${oilMatch[1].toUpperCase().replace(/\s+/, '-')} (detectado no arquivo anexado)`;
+
+      const litersMatch = text.match(/(?:óleo|oleo|cárter|carter)[^\n]{0,35}?(\d[,.]\d)\s*(?:l|litros?)/i);
+      if (litersMatch) m.oilLiters = `${litersMatch[1]} L (detectado no arquivo)`;
+
+      const psiMatch = text.match(/(\d{2})\s*psi/i);
+      if (psiMatch) m.tires = `${psiMatch[1]} PSI (valor detectado no arquivo — confira dianteira/traseira)`;
+
+      const tankMatch = text.match(/(?:tanque|reservat[oó]rio de combust[ií]vel)[^\n]{0,30}?(\d{2})\s*(?:l|litros?)/i);
+      if (tankMatch) m.tank = `${tankMatch[1]} L (detectado no arquivo)`;
+
+      const batMatch = text.match(/(\d{2})\s*ah/i);
+      if (batMatch) m.battery = `${batMatch[1]} Ah (detectado no arquivo)`;
+
+      const beltMatch = text.match(/correia[^\n]{0,60}?(\d{2}\.?\d{3})\s*km/i);
+      if (beltMatch) m.timing = `Correia dentada — troca mencionada em ${beltMatch[1]} km`;
+
+      m.source = 'Texto do manual anexado + base de referência';
+      return m;
+    }
+
+    function formatTechnicalNotesFromManual(m) {
+      if (!m) return '';
+      return [
+        `[${m.label}]`,
+        `• Óleo: ${m.oil} (${m.oilLiters})`,
+        `• Pneus: ${m.tires}`,
+        `• Fluido de freio: ${m.brakeFluid}`,
+        `• Arrefecimento: ${m.coolant}`,
+        `• Distribuição: ${m.timing}`,
+        `• Velas: ${m.sparkPlugs}`,
+        `• Bateria: ${m.battery}`,
+        `• Tanque: ${m.tank}`,
+        `• Consumo ref.: Gasolina ${m.fuelConsumptionGas} km/L | Etanol ${m.fuelConsumptionEth} km/L`
+      ].join('\n');
+    }
+
+    function applyManualRevisions(car, manualRevs, mode = 'merge') {
+      if (!car || !Array.isArray(manualRevs)) return 0;
+      const now = todayISO();
+      const buildItem = (r) => {
+        const lastKm = r.intervalKm > 0 && car.odometer > r.intervalKm
+          ? Math.floor(car.odometer / r.intervalKm) * r.intervalKm
+          : 0;
+        return {
+          id: uid('rev'),
+          title: r.title,
+          intervalKm: Math.max(0, Math.round(toNum(r.intervalKm, 0))),
+          intervalMonths: Math.max(0, Math.round(toNum(r.intervalMonths, 0))),
+          lastKm,
+          lastDate: now,
+          estCost: Math.max(0, toNum(r.estCost, 0)),
+          priority: ['high', 'medium', 'low'].includes(r.priority) ? r.priority : 'medium',
+          fromManual: true,
+          notes: 'Gerado automaticamente pelo manual de referência.'
+        };
+      };
+
+      if (mode === 'replace') {
+        car.revisions = manualRevs.map(buildItem);
+        return car.revisions.length;
+      }
+
+      const existing = new Set(car.revisions.map((x) => x.title.toLowerCase().trim()));
+      let added = 0;
+      manualRevs.forEach((r) => {
+        const key = r.title.toLowerCase().trim();
+        if (!existing.has(key)) {
+          car.revisions.push(buildItem(r));
+          existing.add(key);
+          added += 1;
+        }
+      });
+      return added;
+    }
+
+    /* Cálculos de domínio */
+    function computeAvgKmL(car, fuelFilter = null) {
+      if (!car) return { value: null, source: 'none', count: 0 };
+      const fullTanks = car.records
+        .filter((r) => r.category === 'Combustível' && r.tankFull && r.liters > 0 && r.odometer > 0)
+        .filter((r) => !fuelFilter || !r.fuelType || r.fuelType.toLowerCase() === fuelFilter.toLowerCase())
+        .sort((a, b) => a.odometer - b.odometer || a.date.localeCompare(b.date));
+
+      const diffs = [];
+      for (let i = 1; i < fullTanks.length; i += 1) {
+        const dist = fullTanks[i].odometer - fullTanks[i - 1].odometer;
+        if (dist > 0 && dist < 1500 && fullTanks[i].liters > 0) {
+          diffs.push(dist / fullTanks[i].liters);
+        }
+      }
+      if (diffs.length > 0) {
+        const avg = diffs.reduce((acc, v) => acc + v, 0) / diffs.length;
+        return { value: Number(avg.toFixed(1)), source: 'real', count: diffs.length };
+      }
+      if (car.manual) {
+        const fallback = fuelFilter === 'Etanol' ? car.manual.fuelConsumptionEth : car.manual.fuelConsumptionGas;
+        if (toNum(fallback, 0) > 0) {
+          return { value: Number(fallback), source: 'manual', count: 0 };
+        }
+      }
+      return { value: null, source: 'none', count: 0 };
+    }
+
+    function computeRevisionStatus(car, rev) {
+      const hasKm = rev.intervalKm > 0;
+      const hasMonths = rev.intervalMonths > 0 && Boolean(rev.lastDate);
+      const nextKm = hasKm ? rev.lastKm + rev.intervalKm : null;
+      const kmLeft = nextKm !== null ? nextKm - car.odometer : null;
+
+      let nextDate = null;
+      let daysLeft = null;
+      if (hasMonths) {
+        nextDate = shiftMonthsISO(rev.lastDate, rev.intervalMonths);
+        daysLeft = daysBetween(todayISO(), nextDate);
+      }
+
+      const kmRatio = hasKm ? Math.max(0, (car.odometer - rev.lastKm) / rev.intervalKm) : 0;
+      const totalDays = hasMonths ? Math.max(1, rev.intervalMonths * 30.4375) : 1;
+      const timeRatio = hasMonths && daysLeft !== null ? Math.max(0, (totalDays - daysLeft) / totalDays) : 0;
+
+      const overdueKm = kmLeft !== null && kmLeft <= 0;
+      const overdueTime = daysLeft !== null && daysLeft <= 0;
+      const soonKm = kmLeft !== null && kmLeft > 0 && (kmLeft <= 1000 || kmRatio >= 0.85);
+      const soonTime = daysLeft !== null && daysLeft > 0 && (daysLeft <= 30 || timeRatio >= 0.85);
+
+      let status = 'ok';
+      if (overdueKm || overdueTime) status = 'overdue';
+      else if (soonKm || soonTime) status = 'soon';
+
+      let criticalBy = 'km';
+      if (hasMonths && daysLeft !== null && (!hasKm || timeRatio >= kmRatio)) {
+        criticalBy = 'time';
+      }
+
+      const progress = Math.min(100, Math.round(Math.max(kmRatio, timeRatio) * 100));
+      const urgencyScore = status === 'overdue'
+        ? 1000 + Math.max(kmRatio, timeRatio) * 100
+        : status === 'soon'
+          ? 500 + Math.max(kmRatio, timeRatio) * 100
+          : Math.max(kmRatio, timeRatio) * 100;
+
+      return { status, kmLeft, nextKm, daysLeft, nextDate, progress, criticalBy, urgencyScore };
+    }
+
+    function getNextCriticalRevision(car) {
+      if (!car || !car.revisions.length) return null;
+      const evaluated = car.revisions.map((rev) => ({ rev, info: computeRevisionStatus(car, rev) }));
+      evaluated.sort((a, b) => b.info.urgencyScore - a.info.urgencyScore);
+      return evaluated[0];
+    }
+
+    function computeHealthScore(car) {
+      if (!car) return 0;
+      let score = 100;
+      car.revisions.forEach((r) => {
+        const s = computeRevisionStatus(car, r).status;
+        if (s === 'overdue') score -= 14;
+        else if (s === 'soon') score -= 6;
+      });
+      car.problems.forEach((p) => {
+        if (p.status === 'resolved') return;
+        if (p.urgency === 'high') score -= 12;
+        else if (p.urgency === 'medium') score -= 6;
+        else score -= 3;
+      });
+      return Math.max(5, Math.min(100, score));
+    }
+
+    function filterRecordsByPeriod(records, period) {
+      if (period === 'all') return records;
+      const now = todayISO();
+      const mapDays = { '30d': 30, '90d': 90, '180d': 180, '365d': 365 };
+      if (period === 'month') {
+        const ym = now.slice(0, 7);
+        return records.filter((r) => r.date.startsWith(ym));
+      }
+      const limit = mapDays[period];
+      if (!limit) return records;
+      return records.filter((r) => {
+        const d = daysBetween(r.date, now);
+        return d !== null && d >= 0 && d <= limit;
+      });
+    }
+
+    function getFilteredHistoryRecords(car) {
+      if (!car) return [];
+      const q = historyFilter.search.trim().toLowerCase();
+      let list = car.records.filter((r) => {
+        if (historyFilter.category !== 'all' && r.category !== historyFilter.category) return false;
+        if (!q) return true;
+        return [r.description, r.category, r.place, r.fuelType, r.date]
+          .some((field) => String(field || '').toLowerCase().includes(q));
+      });
+
+      const sorters = {
+        date_desc: (a, b) => b.date.localeCompare(a.date) || b.odometer - a.odometer,
+        date_asc: (a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer,
+        amount_desc: (a, b) => b.amount - a.amount,
+        amount_asc: (a, b) => a.amount - b.amount
+      };
+      list = [...list].sort(sorters[historyFilter.sort] || sorters.date_desc);
+
+      // Cálculo individual de km/L entre abastecimentos tanque cheio
+      const fullTanks = car.records
+        .filter((r) => r.category === 'Combustível' && r.tankFull && r.liters > 0 && r.odometer > 0)
+        .sort((a, b) => a.odometer - b.odometer || a.date.localeCompare(b.date));
+      const kmLMap = {};
+      for (let i = 1; i < fullTanks.length; i += 1) {
+        const dist = fullTanks[i].odometer - fullTanks[i - 1].odometer;
+        if (dist > 0 && dist < 1500) {
+          kmLMap[fullTanks[i].id] = (dist / fullTanks[i].liters).toFixed(1);
+        }
+      }
+      return list.map((r) => ({ ...r, computedKmL: kmLMap[r.id] || null }));
+    }
+
+    /* Renderização Sidebar e Mobile */
+    function selectActiveCar(carId) {
+      state.activeCarId = carId;
+      saveState();
+      renderAll();
+    }
+
+    function renderShell() {
+      const car = getActiveCar();
+      updateSyncUI();
+
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === currentTab);
+      });
+
+      const sidebarPanel = document.getElementById('sidebarCarPanel');
+      const mobileBanner = document.getElementById('mobileCarBanner');
+      const mobileOdo = document.getElementById('mobileOdoText');
+
+      if (!car) {
+        const emptyHtml = `
+          <div class="neu-inset p-3 text-center text-xs text-[#5C6B80]">
+            Nenhum carro cadastrado.
+          </div>
+          <button onclick="openCarModal()" class="btn-3d btn-primary-3d w-full py-2.5 text-sm">+ Adicionar Veículo</button>
+        `;
+        if (sidebarPanel) sidebarPanel.innerHTML = emptyHtml;
+        if (mobileBanner) mobileBanner.innerHTML = emptyHtml;
+        if (mobileOdo) mobileOdo.textContent = '—';
+        return;
+      }
+
+      if (mobileOdo) mobileOdo.textContent = formatKm(car.odometer);
+      const health = computeHealthScore(car);
+      const healthColor = health >= 80 ? '#1F8A68' : health >= 55 ? '#C47F17' : '#C2414D';
+
+      const carOptions = state.cars.map((c) =>
+        `<option value="${escapeHtml(c.id)}" ${c.id === car.id ? 'selected' : ''}>${escapeHtml(c.name)} ${c.year ? `(${escapeHtml(c.year)})` : ''}</option>`
+      ).join('');
+
+      if (sidebarPanel) {
+        sidebarPanel.innerHTML = `
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[11px] font-bold uppercase tracking-wider text-[#5C6B80]">Veículo Ativo</label>
+            <select onchange="selectActiveCar(this.value)" class="neu-inset px-3 py-2 text-sm font-semibold w-full">
+              ${carOptions}
+            </select>
+          </div>
+
+          <div class="neu-card-sm p-3.5 flex flex-col gap-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[#5C6B80] font-semibold">Odômetro</span>
+              <span class="font-bold text-[#1F2A3A]">${escapeHtml(car.plate || 'Sem placa')}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xl font-extrabold tracking-tight">${formatKm(car.odometer)}</span>
+              <button onclick="openOdometerModal()" class="btn-3d btn-ghost-3d px-2.5 py-1.5 text-xs">Atualizar</button>
+            </div>
+            <div class="pt-1">
+              <div class="flex justify-between text-[11px] font-bold mb-1">
+                <span class="text-[#5C6B80]">Saúde Geral</span>
+                <span style="color:${healthColor}">${health}/100</span>
+              </div>
+              <div class="progress-track-sm">
+                <div class="progress-fill" style="width:${health}%;background:${healthColor};"></div>
+              </div>
+            </div>
+          </div>
+
+          ${car.notes ? `
+            <div class="neu-inset p-3 text-xs leading-relaxed">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-bold text-[#2C5690]">Anotações Técnicas</span>
+                <button onclick="openManualSheetModal()" class="text-[11px] font-bold text-[#3B6FB6] hover:underline">Ficha</button>
+              </div>
+              <div class="text-[#45556B] whitespace-pre-line max-h-28 overflow-y-auto">${escapeHtml(car.notes)}</div>
+            </div>
+          ` : `
+            <button onclick="openCarModal('${escapeHtml(car.id)}')" class="btn-3d btn-ghost-3d w-full py-2 text-xs">📖 Consultar Manual / Notas</button>
+          `}
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openRecordModal()" class="btn-3d btn-primary-3d py-2 text-xs">+ Gasto</button>
+            <button onclick="openCarModal('${escapeHtml(car.id)}')" class="btn-3d btn-ghost-3d py-2 text-xs">Editar</button>
+          </div>
+        `;
+      }
+
+      if (mobileBanner) {
+        mobileBanner.innerHTML = `
+          <div class="flex items-center gap-2">
+            <select onchange="selectActiveCar(this.value)" class="neu-inset px-2.5 py-2 text-xs font-bold flex-1 min-w-0">
+              ${carOptions}
+            </select>
+            <button onclick="openRecordModal()" class="btn-3d btn-primary-3d px-3 py-2 text-xs shrink-0">+ Gasto</button>
+          </div>
+          ${car.notes ? `
+            <button onclick="openManualSheetModal()" class="neu-inset px-3 py-1.5 text-left text-[11px] font-semibold text-[#2C5690] truncate">
+              📖 Ver anotações técnicas &amp; ficha do manual (${escapeHtml(car.name)})
+            </button>
+          ` : ''}
+        `;
+      }
+    }
+
+    function switchTab(tab) {
+      hideChartTooltip();
+      currentTab = tab;
+      renderShell();
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      renderShell();
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      const container = document.getElementById('mainContent');
+      const car = getActiveCar();
+      if (!car && currentTab !== 'garage') {
+        container.innerHTML = `
+          <div class="neu-card p-10 text-center flex flex-col items-center gap-4">
+            <div class="text-5xl">🚗</div>
+            <h2 class="text-xl font-extrabold">Adicione seu primeiro veículo</h2>
+            <p class="text-sm text-[#5C6B80] max-w-md">Cadastre o modelo e consulte o manual de referência automaticamente para preencher as anotações técnicas e o plano de revisões.</p>
+            <button onclick="openCarModal()" class="btn-3d btn-primary-3d px-6 py-3 text-sm">+ Cadastrar Veículo</button>
+          </div>
+        `;
+        return;
+      }
+
+      switch (currentTab) {
+        case 'dashboard': renderDashboardView(container); break;
+        case 'expenses': renderExpensesView(container); break;
+        case 'revisions': renderRevisionsView(container); break;
+        case 'problems': renderProblemsView(container); break;
+        case 'history': renderHistoryView(container); break;
+        case 'garage': renderGarageView(container); break;
+        default: renderDashboardView(container);
+      }
+    }
+
+    /* VIEW 1: Dashboard */
+    function renderDashboardView(container) {
+      const car = getActiveCar();
+      const thisMonth = todayISO().slice(0, 7);
+      const monthTotal = car.records.filter((r) => r.date.startsWith(thisMonth)).reduce((a, r) => a + r.amount, 0);
+      const allTotal = car.records.reduce((a, r) => a + r.amount, 0);
+      const avgKmL = computeAvgKmL(car);
+      const nextRev = getNextCriticalRevision(car);
+      const pendingProblems = car.problems.filter((p) => p.status !== 'resolved');
+      const health = computeHealthScore(car);
+
+      const minOdo = car.records.reduce((m, r) => (r.odometer > 0 && r.odometer < m ? r.odometer : m), car.odometer);
+      const kmSpan = Math.max(0, car.odometer - minOdo);
+      const costPerKm = kmSpan >= 100 ? allTotal / kmSpan : null;
+
+      let revText = 'Tudo em dia';
+      let revSub = 'Nenhuma revisão cadastrada';
+      let revColor = '#1F8A68';
+      if (nextRev) {
+        const { rev, info } = nextRev;
+        revSub = rev.title;
+        if (info.status === 'overdue') revColor = '#C2414D';
+        else if (info.status === 'soon') revColor = '#C47F17';
+        if (info.criticalBy === 'time' && info.daysLeft !== null) {
+          revText = info.daysLeft <= 0 ? `Vencida há ${Math.abs(info.daysLeft)} d` : `Em ${info.daysLeft} dias`;
+        } else if (info.kmLeft !== null) {
+          revText = info.kmLeft <= 0 ? `Vencida (${formatKm(Math.abs(info.kmLeft))})` : `Faltam ${formatKm(info.kmLeft)}`;
+        }
+      }
+
+      const attentionItems = [];
+      car.revisions.forEach((rev) => {
+        const info = computeRevisionStatus(car, rev);
+        if (info.status === 'overdue' || info.status === 'soon') {
+          attentionItems.push({
+            type: 'rev',
+            severity: info.status === 'overdue' ? 2 : 1,
+            title: rev.title,
+            meta: info.criticalBy === 'time' && info.daysLeft !== null
+              ? (info.daysLeft <= 0 ? `Atrasada há ${Math.abs(info.daysLeft)} dias` : `Vence em ${info.daysLeft} dias`)
+              : (info.kmLeft <= 0 ? `Passou ${formatKm(Math.abs(info.kmLeft))}` : `Faltam ${formatKm(info.kmLeft)}`),
+            badge: info.status === 'overdue' ? 'Vencida' : 'Atenção',
+            badgeCls: info.status === 'overdue' ? 'bg-[#F9E1E3] text-[#9B303A]' : 'bg-[#F8ECD5] text-[#8F5C0E]',
+            action: "switchTab('revisions')"
+          });
+        }
+      });
+      pendingProblems.forEach((p) => {
+        if (p.urgency === 'high' || p.urgency === 'medium') {
+          attentionItems.push({
+            type: 'prob',
+            severity: p.urgency === 'high' ? 2 : 1,
+            title: p.title,
+            meta: `${p.area} · Est. ${formatBRL(p.estCost)}`,
+            badge: p.urgency === 'high' ? 'Urgente' : 'Moderado',
+            badgeCls: p.urgency === 'high' ? 'bg-[#F9E1E3] text-[#9B303A]' : 'bg-[#F8ECD5] text-[#8F5C0E]',
+            action: "switchTab('problems')"
+          });
+        }
+      });
+      attentionItems.sort((a, b) => b.severity - a.severity);
+
+      container.innerHTML = `
+        <section class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Visão Geral</h2>
+            <p class="text-sm text-[#5C6B80] font-medium">${escapeHtml(car.name)} ${car.year ? `• ${escapeHtml(car.year)}` : ''} • ${escapeHtml(car.fuel)} • Total registrado: <strong class="text-[#1F2A3A]">${formatBRL(allTotal)}</strong>${costPerKm ? ` (${formatBRL(costPerKm)}/km)` : ''}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openRecordModal()" class="btn-3d btn-primary-3d px-4 py-2.5 text-sm">+ Novo Gasto</button>
+            <button onclick="openManualSheetModal()" class="btn-3d btn-ghost-3d px-4 py-2.5 text-sm">📖 Ficha do Manual</button>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="neu-card p-4 flex flex-col gap-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#5C6B80]">Gasto no Mês</span>
+            <span class="text-2xl font-extrabold text-[#1F2A3A]">${formatBRL(monthTotal)}</span>
+            <span class="text-xs text-[#5C6B80]">Saúde do carro: <strong class="text-[#1F8A68]">${health}/100</strong></span>
+          </div>
+          <div class="neu-card p-4 flex flex-col gap-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#5C6B80]">Média Combustível</span>
+            <span class="text-2xl font-extrabold text-[#3B6FB6]">${avgKmL.value ? `${avgKmL.value} km/L` : '—'}</span>
+            <span class="text-xs text-[#5C6B80]">${avgKmL.source === 'real' ? `Base real (${avgKmL.count} trechos)` : avgKmL.source === 'manual' ? 'Ref. do manual' : 'Registre 2 tanques cheios'}</span>
+          </div>
+          <div class="neu-card p-4 flex flex-col gap-1.5 cursor-pointer" onclick="switchTab('revisions')">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#5C6B80]">Próxima Revisão</span>
+            <span class="text-xl font-extrabold truncate" style="color:${revColor}">${escapeHtml(revText)}</span>
+            <span class="text-xs text-[#5C6B80] truncate">${escapeHtml(revSub)}</span>
+          </div>
+          <div class="neu-card p-4 flex flex-col gap-1.5 cursor-pointer" onclick="switchTab('problems')">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#5C6B80]">Problemas em Aberto</span>
+            <span class="text-2xl font-extrabold ${pendingProblems.length ? 'text-[#C2414D]' : 'text-[#1F8A68]'}">${pendingProblems.length}</span>
+            <span class="text-xs text-[#5C6B80]">Est. reparos: ${formatBRL(pendingProblems.reduce((a, p) => a + p.estCost, 0))}</span>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div class="neu-card p-5 xl:col-span-2 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base">Evolução Mensal de Gastos</h3>
+              <span class="text-xs font-semibold text-[#5C6B80]">Últimos 6 meses</span>
+            </div>
+            <div id="monthlyChartWrap" class="w-full min-h-[240px]"></div>
+          </div>
+          <div class="neu-card p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base">Divisão por Categoria</h3>
+              <span class="text-xs font-semibold text-[#5C6B80]">Total</span>
+            </div>
+            <div id="categoryChartWrap" class="w-full min-h-[240px] flex flex-col items-center justify-center"></div>
+          </div>
+        </section>
+
+        <section class="neu-card p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-base">Atenção Necessária</h3>
+            <span class="badge-3d bg-[#E6EDF5] text-[#4B5A70]">${attentionItems.length} itens</span>
+          </div>
+          ${attentionItems.length ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${attentionItems.slice(0, 6).map((item) => `
+                <button onclick="${item.action}" class="neu-card-sm p-3.5 text-left flex items-center justify-between gap-3 hover:brightness-[1.02]">
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm truncate">${escapeHtml(item.title)}</div>
+                    <div class="text-xs text-[#5C6B80] truncate">${escapeHtml(item.meta)}</div>
+                  </div>
+                  <span class="badge-3d shrink-0 ${item.badgeCls}">${escapeHtml(item.badge)}</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : `<div class="neu-inset p-4 text-sm text-[#1F8A68] font-semibold">Tudo em ordem! Nenhuma revisão atrasada ou defeito urgente pendente.</div>`}
+        </section>
+      `;
+
+      drawDashboardCharts(car);
+    }
+
+    function drawDashboardCharts(car) {
+      if (typeof d3 === 'undefined' || !car) return;
+      const tip = d3.select('#chartTooltip');
+
+      const showTip = (event, html) => {
+        tip.html(html).style('opacity', '1');
+        const x = Math.min(window.innerWidth - 190, event.clientX + 12);
+        const y = Math.max(12, event.clientY - 36);
+        tip.style('left', `${x}px`).style('top', `${y}px`);
+      };
+
+      /* Gráfico de barras mensais */
+      const monthWrap = document.getElementById('monthlyChartWrap');
+      if (monthWrap) {
+        d3.select(monthWrap).selectAll('*').remove();
+        const months = [];
+        const base = new Date();
+        for (let i = 5; i >= 0; i -= 1) {
+          const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+          months.push({ key, label: label.charAt(0).toUpperCase() + label.slice(1), total: 0 });
+        }
+        car.records.forEach((r) => {
+          const ym = (r.date || '').slice(0, 7);
+          const bucket = months.find((m) => m.key === ym);
+          if (bucket) bucket.total += r.amount;
+        });
+
+        const w = Math.max(300, monthWrap.clientWidth || 500);
+        const h = 230;
+        const margin = { top: 18, right: 14, bottom: 32, left: 56 };
+        const svg = d3.select(monthWrap).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${w} ${h}`);
+        const x = d3.scaleBand().domain(months.map((d) => d.label)).range([margin.left, w - margin.right]).padding(0.32);
+        const maxVal = d3.max(months, (d) => d.total) || 100;
+        const y = d3.scaleLinear().domain([0, maxVal * 1.18]).range([h - margin.bottom, margin.top]);
+
+        svg.append('g')
+          .attr('transform', `translate(${margin.left},0)`)
+          .call(d3.axisLeft(y).ticks(4).tickFormat((d) => `R$${d}`))
+          .call((g) => g.select('.domain').remove())
+          .call((g) => g.selectAll('line').attr('stroke', 'rgba(92,107,128,0.16)').attr('x2', w - margin.left - margin.right))
+          .call((g) => g.selectAll('text').attr('fill', '#5C6B80').attr('font-size', '11px').attr('font-weight', '600'));
+
+        svg.append('g')
+          .attr('transform', `translate(0,${h - margin.bottom})`)
+          .call(d3.axisBottom(x))
+          .call((g) => g.select('.domain').remove())
+          .call((g) => g.selectAll('line').remove())
+          .call((g) => g.selectAll('text').attr('fill', '#45556B').attr('font-size', '11px').attr('font-weight', '700'));
+
+        const defs = svg.append('defs');
+        const grad = defs.append('linearGradient').attr('id', 'barGrad3d').attr('x1', '0').y1('0').x2('0').y2('1');
+        grad.append('stop').attr('offset', '0%').attr('stop-color', '#5B92DC');
+        grad.append('stop').attr('offset', '100%').attr('stop-color', '#3466AA');
+
+        svg.selectAll('rect.bar')
+          .data(months)
+          .join('rect')
+          .attr('class', 'bar')
+          .attr('x', (d) => x(d.label))
+          .attr('width', x.bandwidth())
+          .attr('y', (d) => y(d.total))
+          .attr('height', (d) => Math.max(0, h - margin.bottom - y(d.total)))
+          .attr('rx', 9)
+          .attr('fill', 'url(#barGrad3d)')
+          .style('cursor', 'pointer')
+          .on('mousemove', (event, d) => showTip(event, `${escapeHtml(d.label)}: ${formatBRL(d.total)}`))
+          .on('mouseleave', hideChartTooltip);
+      }
+
+      /* Gráfico de rosca por categoria */
+      const catWrap = document.getElementById('categoryChartWrap');
+      if (catWrap) {
+        d3.select(catWrap).selectAll('*').remove();
+        const totals = {};
+        car.records.forEach((r) => {
+          totals[r.category] = (totals[r.category] || 0) + r.amount;
+        });
+        const data = Object.entries(totals)
+          .map(([category, value]) => ({ category, value }))
+          .filter((d) => d.value > 0)
+          .sort((a, b) => b.value - a.value);
+
+        if (!data.length) {
+          catWrap.innerHTML = `<div class="text-sm text-[#5C6B80]">Sem gastos registrados.</div>`;
+          return;
+        }
+
+        const size = 190;
+        const radius = size / 2 - 10;
+        const totalSum = d3.sum(data, (d) => d.value);
+        const svg = d3.select(catWrap).append('svg').attr('width', size).attr('height', size);
+        const g = svg.append('g').attr('transform', `translate(${size / 2},${size / 2})`);
+        const pie = d3.pie().value((d) => d.value).padAngle(0.03);
+        const arc = d3.arc().innerRadius(radius * 0.58).outerRadius(radius).cornerRadius(5);
+
+        g.selectAll('path')
+          .data(pie(data))
+          .join('path')
+          .attr('d', arc)
+          .attr('fill', (d) => CATEGORY_COLORS[d.data.category] || '#94A3B8')
+          .style('cursor', 'pointer')
+          .on('mousemove', (event, d) => {
+            const pct = ((d.data.value / totalSum) * 100).toFixed(1);
+            showTip(event, `${escapeHtml(d.data.category)}: ${formatBRL(d.data.value)} (${pct}%)`);
+          })
+          .on('mouseleave', hideChartTooltip);
+
+        g.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').attr('fill', '#5C6B80').attr('font-size', '11px').attr('font-weight', '700').text('Total');
+        g.append('text').attr('text-anchor', 'middle').attr('dy', '1.15em').attr('fill', '#1F2A3A').attr('font-size', '13px').attr('font-weight', '800').text(formatBRL(totalSum));
+
+        const legend = document.createElement('div');
+        legend.className = 'w-full grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-[11px]';
+        legend.innerHTML = data.slice(0, 6).map((d) => `
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${CATEGORY_COLORS[d.category] || '#94A3B8'}"></span>
+            <span class="truncate text-[#45556B] font-semibold">${escapeHtml(d.category)}</span>
+          </div>
+        `).join('');
+        catWrap.appendChild(legend);
+      }
+    }
+
+    /* VIEW 2: Cálculos & Gastos */
+    function renderExpensesView(container) {
+      const car = getActiveCar();
+      const filtered = filterRecordsByPeriod(car.records, expensePeriod);
+      const total = filtered.reduce((a, r) => a + r.amount, 0);
+      const periodMonths = expensePeriod === 'month' ? 1 : expensePeriod === '30d' ? 1 : expensePeriod === '90d' ? 3 : expensePeriod === '180d' ? 6 : 12;
+      const monthlyProj = total / periodMonths;
+      const yearlyProj = monthlyProj * 12;
+
+      const avgGas = computeAvgKmL(car, 'Gasolina');
+      const avgEth = computeAvgKmL(car, 'Etanol');
+      const defaultGasKmL = avgGas.value || (car.manual ? car.manual.fuelConsumptionGas : 12.5);
+      const defaultEthKmL = avgEth.value || (car.manual ? car.manual.fuelConsumptionEth : 8.7);
+      const generalAvg = computeAvgKmL(car);
+
+      const periods = [
+        { id: 'month', label: 'Mês atual' },
+        { id: '30d', label: '30 dias' },
+        { id: '90d', label: '90 dias' },
+        { id: '180d', label: '6 meses' },
+        { id: '365d', label: '12 meses' },
+        { id: 'all', label: 'Tudo' }
+      ];
+
+      container.innerHTML = `
+        <section class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Cálculos &amp; Gastos</h2>
+            <p class="text-sm text-[#5C6B80]">Projeções financeiras e simuladores alimentados pelo consumo real ou referência do manual.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportCSV()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">⬇️ Exportar CSV</button>
+            <button onclick="openRecordModal()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">+ Lançar Gasto</button>
+          </div>
+        </section>
+
+        <section class="neu-card p-4 flex flex-wrap gap-2">
+          ${periods.map((p) => `
+            <button onclick="expensePeriod='${p.id}';renderCurrentView();" class="btn-3d ${expensePeriod === p.id ? 'btn-primary-3d' : 'btn-ghost-3d'} px-3.5 py-2 text-xs">${p.label}</button>
+          `).join('')}
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="neu-card p-5">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Total no Período</div>
+            <div class="text-2xl font-extrabold mt-1">${formatBRL(total)}</div>
+            <div class="text-xs text-[#5C6B80] mt-1">${filtered.length} lançamentos</div>
+          </div>
+          <div class="neu-card p-5">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Média Mensal Estimada</div>
+            <div class="text-2xl font-extrabold text-[#3B6FB6] mt-1">${formatBRL(monthlyProj)}</div>
+            <div class="text-xs text-[#5C6B80] mt-1">Base: ${periodMonths} ${periodMonths === 1 ? 'mês' : 'meses'}</div>
+          </div>
+          <div class="neu-card p-5">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Projeção Anual</div>
+            <div class="text-2xl font-extrabold text-[#1F8A68] mt-1">${formatBRL(yearlyProj)}</div>
+            <div class="text-xs text-[#5C6B80] mt-1">Mantendo o ritmo atual</div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div class="neu-card p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="font-extrabold text-base">⛽ Etanol ou Gasolina?</h3>
+              <p class="text-xs text-[#5C6B80]">Cálculo real pelo custo por quilômetro rodado (${avgGas.source === 'real' ? 'média real' : 'Ref. manual'}).</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Preço Gasolina (R$/L)</label>
+                <input id="calcGasPrice" type="number" step="0.01" min="0" value="6.15" oninput="updateFlexCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Preço Etanol (R$/L)</label>
+                <input id="calcEthPrice" type="number" step="0.01" min="0" value="4.25" oninput="updateFlexCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Consumo Gasolina (km/L)</label>
+                <input id="calcGasKmL" type="number" step="0.1" min="0" value="${defaultGasKmL}" oninput="updateFlexCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Consumo Etanol (km/L)</label>
+                <input id="calcEthKmL" type="number" step="0.1" min="0" value="${defaultEthKmL}" oninput="updateFlexCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+            </div>
+            <div id="flexCalcResult" class="neu-inset p-4"></div>
+          </div>
+
+          <div class="neu-card p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="font-extrabold text-base">🛣️ Simulador de Viagem</h3>
+              <p class="text-xs text-[#5C6B80]">Estime combustível, pedágios e rateio por passageiro (${generalAvg.source === 'real' ? 'média real' : 'Ref. manual'}).</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Distância (km)</label>
+                <input id="tripDist" type="number" step="1" min="0" value="320" oninput="updateTripCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Consumo (km/L)</label>
+                <input id="tripKmL" type="number" step="0.1" min="0" value="${generalAvg.value || defaultGasKmL}" oninput="updateTripCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Combustível (R$/L)</label>
+                <input id="tripFuelPrice" type="number" step="0.01" min="0" value="6.15" oninput="updateTripCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Pedágios (R$)</label>
+                <input id="tripTolls" type="number" step="0.5" min="0" value="28.00" oninput="updateTripCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#5C6B80]">Passageiros</label>
+                <input id="tripPeople" type="number" step="1" min="1" value="2" oninput="updateTripCalc()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+              </div>
+              <div class="flex items-end">
+                <label class="flex items-center gap-2 text-xs font-bold text-[#45556B] pb-2 cursor-pointer">
+                  <input id="tripRound" type="checkbox" onchange="updateTripCalc()" class="w-4 h-4 accent-[#3B6FB6]" />
+                  Ida e volta
+                </label>
+              </div>
+            </div>
+            <div id="tripCalcResult" class="neu-inset p-4"></div>
+          </div>
+        </section>
+      `;
+
+      updateFlexCalc();
+      updateTripCalc();
+    }
+
+    function updateFlexCalc() {
+      const box = document.getElementById('flexCalcResult');
+      if (!box) return;
+      const gp = Math.max(0, toNum(document.getElementById('calcGasPrice')?.value, 0));
+      const ep = Math.max(0, toNum(document.getElementById('calcEthPrice')?.value, 0));
+      const gk = Math.max(0, toNum(document.getElementById('calcGasKmL')?.value, 0));
+      const ek = Math.max(0, toNum(document.getElementById('calcEthKmL')?.value, 0));
+
+      if (!gp || !ep || !gk || !ek) {
+        box.innerHTML = `<span class="text-xs text-[#5C6B80]">Preencha todos os valores maiores que zero para calcular.</span>`;
+        return;
+      }
+
+      const costGas = gp / gk;
+      const costEth = ep / ek;
+      const ratio = (ep / gp) * 100;
+      const threshold = (ek / gk) * 100;
+      const ethWins = costEth < costGas;
+      const savePer100 = Math.abs(costGas - costEth) * 100;
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Melhor escolha agora</div>
+            <div class="text-lg font-extrabold ${ethWins ? 'text-[#1F8A68]' : 'text-[#3B6FB6]'}">${ethWins ? 'ETANOL compensa mais' : 'GASOLINA compensa mais'}</div>
+          </div>
+          <span class="badge-3d bg-white text-[#1F2A3A]">Economia: ${formatBRL(savePer100)} / 100 km</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
+          <div class="neu-card-sm p-2.5"><strong>Gasolina:</strong> ${formatBRL(costGas)}/km</div>
+          <div class="neu-card-sm p-2.5"><strong>Etanol:</strong> ${formatBRL(costEth)}/km</div>
+        </div>
+        <div class="text-[11px] text-[#5C6B80] mt-2">Relação atual: <strong>${ratio.toFixed(1)}%</strong> (ponto de equilíbrio real do carro: <strong>${threshold.toFixed(1)}%</strong>)</div>
+      `;
+    }
+
+    function updateTripCalc() {
+      const box = document.getElementById('tripCalcResult');
+      if (!box) return;
+      const dist = Math.max(0, toNum(document.getElementById('tripDist')?.value, 0));
+      const kml = Math.max(0, toNum(document.getElementById('tripKmL')?.value, 0));
+      const price = Math.max(0, toNum(document.getElementById('tripFuelPrice')?.value, 0));
+      const tolls = Math.max(0, toNum(document.getElementById('tripTolls')?.value, 0));
+      const people = Math.max(1, Math.round(toNum(document.getElementById('tripPeople')?.value, 1)));
+      const round = Boolean(document.getElementById('tripRound')?.checked);
+
+      if (!dist || !kml || !price) {
+        box.innerHTML = `<span class="text-xs text-[#5C6B80]">Informe distância, consumo e preço para simular.</span>`;
+        return;
+      }
+
+      const mult = round ? 2 : 1;
+      const totalDist = dist * mult;
+      const liters = totalDist / kml;
+      const fuelCost = liters * price;
+      const totalTolls = tolls * mult;
+      const grandTotal = fuelCost + totalTolls;
+      const perPerson = grandTotal / people;
+
+      box.innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="neu-card-sm p-2.5"><div class="text-[#5C6B80]">Distância</div><div class="font-extrabold text-sm">${formatKm(totalDist)}</div></div>
+          <div class="neu-card-sm p-2.5"><div class="text-[#5C6B80]">Litros</div><div class="font-extrabold text-sm">${liters.toFixed(1)} L</div></div>
+          <div class="neu-card-sm p-2.5"><div class="text-[#5C6B80]">Total</div><div class="font-extrabold text-sm text-[#3B6FB6]">${formatBRL(grandTotal)}</div></div>
+          <div class="neu-card-sm p-2.5"><div class="text-[#5C6B80]">Por pessoa</div><div class="font-extrabold text-sm text-[#1F8A68]">${formatBRL(perPerson)}</div></div>
+        </div>
+        <div class="text-[11px] text-[#5C6B80] mt-2">Combustível: ${formatBRL(fuelCost)} + Pedágios: ${formatBRL(totalTolls)}</div>
+      `;
+    }
+
+    function exportCSV() {
+      const car = getActiveCar();
+      if (!car) return;
+      const rows = getFilteredHistoryRecords(car);
+      const header = ['Data', 'Categoria', 'Descricao', 'Valor_BRL', 'Odometro_KM', 'Litros', 'Preco_Litro', 'Combustivel', 'Local'];
+      const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [header.join(';')];
+      rows.forEach((r) => {
+        lines.push([
+          r.date,
+          r.category,
+          r.description,
+          r.amount.toFixed(2).replace('.', ','),
+          r.odometer,
+          r.liters || '',
+          r.pricePerLiter || '',
+          r.fuelType,
+          r.place
+        ].map(escCsv).join(';'));
+      });
+      triggerDownload(`autocuidado-${car.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8;');
+      showToast('Planilha CSV exportada!', 'success');
+    }
+
+    /* VIEW 3: Revisões */
+    function renderRevisionsView(container) {
+      const car = getActiveCar();
+      const evaluated = car.revisions.map((rev) => ({ rev, info: computeRevisionStatus(car, rev) }));
+      const countOk = evaluated.filter((x) => x.info.status === 'ok').length;
+      const countSoon = evaluated.filter((x) => x.info.status === 'soon').length;
+      const countOver = evaluated.filter((x) => x.info.status === 'overdue').length;
+      const totalEst = evaluated.filter((x) => x.info.status !== 'ok').reduce((a, x) => a + x.rev.estCost, 0);
+
+      const list = evaluated
+        .filter((x) => revisionFilter === 'all' || x.info.status === revisionFilter)
+        .sort((a, b) => b.info.urgencyScore - a.info.urgencyScore);
+
+      container.innerHTML = `
+        <section class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Contagem para Revisão</h2>
+            <p class="text-sm text-[#5C6B80]">Controle simultâneo por KM e tempo, baseado no manual de referência do carro.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openSyncManualModal()" class="btn-3d btn-ghost-3d px-3.5 py-2 text-xs">🔄 Sincronizar Manual</button>
+            <button onclick="openRevisionModal()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">+ Nova Revisão</button>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold text-[#5C6B80] uppercase">Em Dia</div>
+            <div class="text-2xl font-extrabold text-[#1F8A68]">${countOk}</div>
+          </div>
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold text-[#5C6B80] uppercase">Atenção</div>
+            <div class="text-2xl font-extrabold text-[#C47F17]">${countSoon}</div>
+          </div>
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold text-[#5C6B80] uppercase">Vencidas</div>
+            <div class="text-2xl font-extrabold text-[#C2414D]">${countOver}</div>
+          </div>
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold text-[#5C6B80] uppercase">Prev. p/ Próximas</div>
+            <div class="text-xl font-extrabold text-[#3B6FB6]">${formatBRL(totalEst)}</div>
+          </div>
+        </section>
+
+        ${car.manual ? `
+          <div class="neu-card-sm p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-[#45556B]">
+              📖 Base ativa: <strong class="text-[#1F2A3A]">${escapeHtml(car.manual.label)}</strong> · ${escapeHtml(car.manual.source)}
+            </div>
+            <button onclick="openManualSheetModal()" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs">Ver Ficha Completa</button>
+          </div>
+        ` : ''}
+
+        <section class="flex flex-wrap gap-2">
+          ${[
+            { id: 'all', label: `Todas (${evaluated.length})` },
+            { id: 'overdue', label: `Vencidas (${countOver})` },
+            { id: 'soon', label: `Atenção (${countSoon})` },
+            { id: 'ok', label: `Em dia (${countOk})` }
+          ].map((f) => `
+            <button onclick="revisionFilter='${f.id}';renderCurrentView();" class="btn-3d ${revisionFilter === f.id ? 'btn-primary-3d' : 'btn-ghost-3d'} px-3.5 py-2 text-xs">${f.label}</button>
+          `).join('')}
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          ${list.length ? list.map(({ rev, info }) => {
+            const barColor = info.status === 'overdue' ? '#C2414D' : info.status === 'soon' ? '#C47F17' : '#1F8A68';
+            const badgeCls = info.status === 'overdue' ? 'bg-[#F9E1E3] text-[#9B303A]' : info.status === 'soon' ? 'bg-[#F8ECD5] text-[#8F5C0E]' : 'bg-[#DFF5EC] text-[#166B50]';
+            const badgeTxt = info.status === 'overdue' ? 'Vencida' : info.status === 'soon' ? 'Atenção' : 'Em dia';
+            return `
+              <div class="neu-card p-5 flex flex-col gap-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <h3 class="font-extrabold text-base">${escapeHtml(rev.title)}</h3>
+                      ${rev.fromManual ? '<span class="badge-3d bg-[#DCE8F8] text-[#2C5690]">MANUAL</span>' : ''}
+                    </div>
+                    <div class="text-xs text-[#5C6B80] mt-0.5">
+                      Intervalo: ${rev.intervalKm ? formatKm(rev.intervalKm) : '—'} ${rev.intervalMonths ? `ou ${rev.intervalMonths} meses` : ''} · Est.: ${formatBRL(rev.estCost)}
+                    </div>
+                  </div>
+                  <span class="badge-3d shrink-0 ${badgeCls}">${badgeTxt}</span>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-bold mb-1">
+                    <span class="text-[#5C6B80]">Progresso de uso (${info.criticalBy === 'time' ? 'tempo' : 'km'})</span>
+                    <span style="color:${barColor}">${info.progress}%</span>
+                  </div>
+                  <div class="progress-track-lg">
+                    <div class="progress-fill" style="width:${info.progress}%;background:${barColor};"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="neu-inset p-2.5">
+                    <div class="text-[#5C6B80] font-semibold">Por Quilometragem</div>
+                    <div class="font-extrabold mt-0.5">
+                      ${info.kmLeft !== null ? (info.kmLeft <= 0 ? `Atrasada ${formatKm(Math.abs(info.kmLeft))}` : `Faltam ${formatKm(info.kmLeft)}`) : 'Não aplicável'}
+                    </div>
+                    <div class="text-[11px] text-[#5C6B80]">Última: ${formatKm(rev.lastKm)}</div>
+                  </div>
+                  <div class="neu-inset p-2.5">
+                    <div class="text-[#5C6B80] font-semibold">Por Tempo</div>
+                    <div class="font-extrabold mt-0.5">
+                      ${info.daysLeft !== null ? (info.daysLeft <= 0 ? `Vencida há ${Math.abs(info.daysLeft)} d` : `Faltam ${info.daysLeft} dias`) : 'Sem data base'}
+                    </div>
+                    <div class="text-[11px] text-[#5C6B80]">Próx.: ${info.nextDate ? formatDateBR(info.nextDate) : '—'}</div>
+                  </div>
+                </div>
+
+                ${rev.notes ? `<div class="text-xs text-[#45556B]">📝 ${escapeHtml(rev.notes)}</div>` : ''}
+
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <button onclick="openCompleteRevisionModal('${escapeHtml(rev.id)}')" class="btn-3d btn-emerald-3d px-3.5 py-2 text-xs">✓ Realizada</button>
+                  <button onclick="openRevisionModal('${escapeHtml(rev.id)}')" class="btn-3d btn-ghost-3d px-3 py-2 text-xs">Editar</button>
+                  <button onclick="deleteRevision('${escapeHtml(rev.id)}')" class="btn-3d btn-ghost-3d px-3 py-2 text-xs text-[#C2414D]">Excluir</button>
+                </div>
+              </div>
+            `;
+          }).join('') : `<div class="neu-card p-8 text-center text-sm text-[#5C6B80] lg:col-span-2">Nenhuma revisão encontrada para esse filtro.</div>`}
+        </section>
+      `;
+    }
+
+    /* VIEW 4: Problemas */
+    function renderProblemsView(container) {
+      const car = getActiveCar();
+      const openCount = car.problems.filter((p) => p.status === 'open').length;
+      const schedCount = car.problems.filter((p) => p.status === 'scheduled').length;
+      const resCount = car.problems.filter((p) => p.status === 'resolved').length;
+      const pendingCost = car.problems.filter((p) => p.status !== 'resolved').reduce((a, p) => a + p.estCost, 0);
+
+      const urgWeight = { high: 3, medium: 2, low: 1 };
+      const list = car.problems
+        .filter((p) => {
+          if (problemFilter === 'pending') return p.status !== 'resolved';
+          if (problemFilter !== 'all' && p.status !== problemFilter) return false;
+          return true;
+        })
+        .filter((p) => problemUrgencyFilter === 'all' || p.urgency === problemUrgencyFilter)
+        .sort((a, b) => {
+          const aDone = a.status === 'resolved' ? 1 : 0;
+          const bDone = b.status === 'resolved' ? 1 : 0;
+          if (aDone !== bDone) return aDone - bDone;
+          if ((urgWeight[b.urgency] || 0) !== (urgWeight[a.urgency] || 0)) {
+            return (urgWeight[b.urgency] || 0) - (urgWeight[a.urgency] || 0);
+          }
+          return (b.date || '').localeCompare(a.date || '');
+        });
+
+      const urgBadge = {
+        high: { text: 'Urgente', cls: 'bg-[#F9E1E3] text-[#9B303A]' },
+        medium: { text: 'Moderado', cls: 'bg-[#F8ECD5] text-[#8F5C0E]' },
+        low: { text: 'Baixo / Estético', cls: 'bg-[#DCE8F8] text-[#2C5690]' }
+      };
+      const statusBadge = {
+        open: { text: 'Em aberto', cls: 'bg-[#F9E1E3] text-[#9B303A]' },
+        scheduled: { text: 'Agendado', cls: 'bg-[#F8ECD5] text-[#8F5C0E]' },
+        resolved: { text: 'Resolvido', cls: 'bg-[#DFF5EC] text-[#166B50]' }
+      };
+
+      container.innerHTML = `
+        <section class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Problemas do Carro</h2>
+            <p class="text-sm text-[#5C6B80]">Acompanhe defeitos pendentes, urgência e quanto falta para deixar o carro 100%.</p>
+          </div>
+          <button onclick="openProblemModal()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">+ Registrar Problema</button>
+        </section>
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Em Aberto</div>
+            <div class="text-2xl font-extrabold text-[#C2414D]">${openCount}</div>
+          </div>
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Agendados</div>
+            <div class="text-2xl font-extrabold text-[#C47F17]">${schedCount}</div>
+          </div>
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Resolvidos</div>
+            <div class="text-2xl font-extrabold text-[#1F8A68]">${resCount}</div>
+          </div>
+          <div class="neu-card p-4">
+            <div class="text-xs font-bold uppercase text-[#5C6B80]">Est. p/ deixar 100%</div>
+            <div class="text-xl font-extrabold text-[#3B6FB6]">${formatBRL(pendingCost)}</div>
+          </div>
+        </section>
+
+        <section class="neu-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            ${[
+              { id: 'all', label: 'Todos' },
+              { id: 'pending', label: 'Pendentes' },
+              { id: 'open', label: 'Em aberto' },
+              { id: 'scheduled', label: 'Agendados' },
+              { id: 'resolved', label: 'Resolvidos' }
+            ].map((f) => `
+              <button onclick="problemFilter='${f.id}';renderCurrentView();" class="btn-3d ${problemFilter === f.id ? 'btn-primary-3d' : 'btn-ghost-3d'} px-3 py-1.5 text-xs">${f.label}</button>
+            `).join('')}
+          </div>
+          <select onchange="problemUrgencyFilter=this.value;renderCurrentView();" class="neu-inset px-3 py-2 text-xs font-bold">
+            <option value="all" ${problemUrgencyFilter === 'all' ? 'selected' : ''}>Todas urgências</option>
+            <option value="high" ${problemUrgencyFilter === 'high' ? 'selected' : ''}>Urgente</option>
+            <option value="medium" ${problemUrgencyFilter === 'medium' ? 'selected' : ''}>Moderado</option>
+            <option value="low" ${problemUrgencyFilter === 'low' ? 'selected' : ''}>Baixo / Estético</option>
+          </select>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          ${list.length ? list.map((p) => {
+            const u = urgBadge[p.urgency] || urgBadge.medium;
+            const s = statusBadge[p.status] || statusBadge.open;
+            return `
+              <div class="neu-card p-5 flex flex-col gap-3 ${p.status === 'resolved' ? 'opacity-85' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="font-extrabold text-base ${p.status === 'resolved' ? 'line-through text-[#5C6B80]' : ''}">${escapeHtml(p.title)}</h3>
+                    <div class="text-xs text-[#5C6B80] mt-0.5">${escapeHtml(p.area)} · Registrado em ${formatDateBR(p.date)} ${p.resolvedDate ? `· Resolvido em ${formatDateBR(p.resolvedDate)}` : ''}</div>
+                  </div>
+                  <div class="flex flex-col items-end gap-1 shrink-0">
+                    <span class="badge-3d ${s.cls}">${s.text}</span>
+                    <span class="badge-3d ${u.cls}">${u.text}</span>
+                  </div>
+                </div>
+                ${p.notes ? `<div class="neu-inset p-3 text-xs text-[#45556B]">${escapeHtml(p.notes)}</div>` : ''}
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span class="text-sm font-extrabold text-[#1F2A3A]">Estimativa: ${formatBRL(p.estCost)}</span>
+                  <div class="flex gap-2">
+                    ${p.status !== 'resolved'
+                      ? `<button onclick="openResolveProblemModal('${escapeHtml(p.id)}')" class="btn-3d btn-emerald-3d px-3 py-1.5 text-xs">✓ Resolver</button>`
+                      : `<button onclick="reopenProblem('${escapeHtml(p.id)}')" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs">Reabrir</button>`}
+                    <button onclick="openProblemModal('${escapeHtml(p.id)}')" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs">Editar</button>
+                    <button onclick="deleteProblem('${escapeHtml(p.id)}')" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs text-[#C2414D]">Excluir</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') : `<div class="neu-card p-8 text-center text-sm text-[#5C6B80] lg:col-span-2">Nenhum problema encontrado nesse filtro.</div>`}
+        </section>
+      `;
+    }
+
+    /* VIEW 5: Histórico */
+    function renderHistoryView(container) {
+      container.innerHTML = `
+        <section class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Histórico Completo</h2>
+            <p class="text-sm text-[#5C6B80]">Busque, filtre e exporte todos os abastecimentos, manutenções e despesas.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportCSV()" class="btn-3d btn-ghost-3d px-3.5 py-2 text-xs">⬇️ CSV</button>
+            <button onclick="openRecordModal()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">+ Novo Registro</button>
+          </div>
+        </section>
+
+        <section class="neu-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input id="historySearchInput" type="search" value="${escapeHtml(historyFilter.search)}"
+                 oninput="historyFilter.search=this.value;updateHistoryResults();"
+                 placeholder="Buscar descrição, local..." class="neu-inset px-3 py-2 text-sm" />
+          <select onchange="historyFilter.category=this.value;updateHistoryResults();" class="neu-inset px-3 py-2 text-sm font-semibold">
+            <option value="all" ${historyFilter.category === 'all' ? 'selected' : ''}>Todas categorias</option>
+            ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}" ${historyFilter.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+          </select>
+          <select onchange="historyFilter.sort=this.value;updateHistoryResults();" class="neu-inset px-3 py-2 text-sm font-semibold">
+            <option value="date_desc" ${historyFilter.sort === 'date_desc' ? 'selected' : ''}>Mais recentes</option>
+            <option value="date_asc" ${historyFilter.sort === 'date_asc' ? 'selected' : ''}>Mais antigos</option>
+            <option value="amount_desc" ${historyFilter.sort === 'amount_desc' ? 'selected' : ''}>Maior valor</option>
+            <option value="amount_asc" ${historyFilter.sort === 'amount_asc' ? 'selected' : ''}>Menor valor</option>
+          </select>
+          <button onclick="resetHistoryFilters()" class="btn-3d btn-ghost-3d px-3 py-2 text-xs">Limpar Filtros</button>
+        </section>
+
+        <section id="historyResultsWrap"></section>
+      `;
+
+      updateHistoryResults();
+    }
+
+    function resetHistoryFilters() {
+      historyFilter = { search: '', category: 'all', sort: 'date_desc' };
+      renderCurrentView();
+    }
+
+    function updateHistoryResults() {
+      const wrap = document.getElementById('historyResultsWrap');
+      const car = getActiveCar();
+      if (!wrap || !car) return;
+      const rows = getFilteredHistoryRecords(car);
+      wrap.innerHTML = renderHistoryListMarkup(rows);
+    }
+
+    function renderHistoryListMarkup(rows) {
+      const sum = rows.reduce((a, r) => a + r.amount, 0);
+      if (!rows.length) {
+        return `<div class="neu-card p-8 text-center text-sm text-[#5C6B80]">Nenhum registro encontrado para os filtros atuais.</div>`;
+      }
+      return `
+        <div class="neu-card p-4 mb-4 flex flex-wrap justify-between items-center gap-2 text-sm">
+          <span class="font-semibold text-[#5C6B80]">${rows.length} registros exibidos</span>
+          <span class="font-extrabold text-[#1F2A3A]">Total filtrado: ${formatBRL(sum)}</span>
+        </div>
+        <div class="flex flex-col gap-3">
+          ${rows.map((r) => `
+            <div class="neu-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0">
+                <span class="w-3 h-3 rounded-full mt-1.5 shrink-0" style="background:${CATEGORY_COLORS[r.category] || '#94A3B8'}"></span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-sm">${escapeHtml(r.description || r.category)}</span>
+                    <span class="badge-3d bg-[#E6EDF5] text-[#45556B]">${escapeHtml(r.category)}</span>
+                    ${r.computedKmL ? `<span class="badge-3d bg-[#DFF5EC] text-[#166B50]">${r.computedKmL} km/L</span>` : ''}
+                  </div>
+                  <div class="text-xs text-[#5C6B80] mt-0.5">
+                    ${formatDateBR(r.date)} · ${r.odometer ? formatKm(r.odometer) : 'Sem km'} ${r.place ? `· ${escapeHtml(r.place)}` : ''} ${r.liters ? `· ${r.liters} L (${formatBRL(r.pricePerLiter)}/L)` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                <span class="font-extrabold text-base text-[#1F2A3A]">${formatBRL(r.amount)}</span>
+                <div class="flex gap-1.5">
+                  <button onclick="openRecordModal('${escapeHtml(r.id)}')" class="btn-3d btn-ghost-3d px-2.5 py-1.5 text-xs">Editar</button>
+                  <button onclick="deleteRecord('${escapeHtml(r.id)}')" class="btn-3d btn-ghost-3d px-2.5 py-1.5 text-xs text-[#C2414D]">Excluir</button>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    /* VIEW 6: Garagem & Backup */
+    function renderGarageView(container) {
+      const savedSyncKey = localStorage.getItem(SYNC_KEY_STORAGE) || '';
+      container.innerHTML = `
+        <section class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight">Garagem &amp; Backup</h2>
+            <p class="text-sm text-[#5C6B80]">Gerencie vários veículos, sincronize com o Vercel (/api/state) e faça backups JSON.</p>
+          </div>
+          <button onclick="openCarModal()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">+ Novo Veículo</button>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${state.cars.map((c) => `
+            <div class="neu-card p-5 flex flex-col gap-3 ${c.id === state.activeCarId ? 'ring-2 ring-[#3B6FB6]/40' : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-base">${escapeHtml(c.name)}</h3>
+                  <p class="text-xs text-[#5C6B80]">${escapeHtml(c.year || 'Ano n/i')} · ${escapeHtml(c.plate || 'Sem placa')} · ${escapeHtml(c.fuel)}</p>
+                </div>
+                ${c.id === state.activeCarId ? '<span class="badge-3d bg-[#DCE8F8] text-[#2C5690]">Ativo</span>' : ''}
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs text-center">
+                <div class="neu-inset p-2"><div class="text-[#5C6B80]">Km</div><div class="font-extrabold">${formatKm(c.odometer)}</div></div>
+                <div class="neu-inset p-2"><div class="text-[#5C6B80]">Gastos</div><div class="font-extrabold">${c.records.length}</div></div>
+                <div class="neu-inset p-2"><div class="text-[#5C6B80]">Revisões</div><div class="font-extrabold">${c.revisions.length}</div></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${c.id !== state.activeCarId ? `<button onclick="selectActiveCar('${escapeHtml(c.id)}')" class="btn-3d btn-primary-3d px-3 py-1.5 text-xs">Ativar</button>` : ''}
+                <button onclick="openCarModal('${escapeHtml(c.id)}')" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs">Editar</button>
+                <button onclick="deleteCar('${escapeHtml(c.id)}')" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs text-[#C2414D]">Remover</button>
+              </div>
+            </div>
+          `).join('')}
+        </section>
+
+        <section class="neu-card p-5 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-base">☁️ Sincronização em Nuvem (Vercel /api/state)</h3>
+              <p class="text-xs text-[#5C6B80]">Status atual: ${syncBadgeHtml()}</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="fetchCloudState(true)" class="btn-3d btn-ghost-3d px-3 py-2 text-xs">⬇️ Puxar da Nuvem</button>
+              <button onclick="syncToCloud(true)" class="btn-3d btn-emerald-3d px-3 py-2 text-xs">⬆️ Enviar Agora</button>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="syncKeyInput" type="password" value="${escapeHtml(savedSyncKey)}" placeholder="Chave SYNC_SECRET opcional (x-sync-key)" class="neu-inset px-3 py-2 text-sm flex-1" />
+            <button onclick="saveSyncKey()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Salvar Chave</button>
+          </div>
+          <p class="text-[11px] text-[#5C6B80]">Última atualização local: ${new Date(state.updatedAt).toLocaleString('pt-BR')}.</p>
+        </section>
+
+        <section class="neu-card p-5 flex flex-col gap-3">
+          <h3 class="font-extrabold text-base">💾 Backup Local &amp; Dados</h3>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportBackupJSON()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">Exportar JSON</button>
+            <label class="btn-3d btn-ghost-3d px-4 py-2 text-xs cursor-pointer">
+              Importar JSON
+              <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+            </label>
+            <button onclick="restoreDemoData()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Restaurar Demo</button>
+            <button onclick="clearAllData()" class="btn-3d btn-rose-3d px-4 py-2 text-xs">Zerar Tudo</button>
+          </div>
+        </section>
+      `;
+    }
+
+    function saveSyncKey() {
+      const val = document.getElementById('syncKeyInput')?.value || '';
+      localStorage.setItem(SYNC_KEY_STORAGE, val.trim());
+      showToast(val.trim() ? 'Chave salva neste navegador.' : 'Chave removida.', 'success');
+    }
+
+    function exportBackupJSON() {
+      triggerDownload(`autocuidado3d-backup-${todayISO()}.json`, JSON.stringify(state, null, 2), 'application/json');
+      showToast('Backup JSON baixado!', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          state = normalizeState(parsed);
+          saveState();
+          renderAll();
+          showToast('Backup restaurado com sucesso!', 'success');
+        } catch {
+          showToast('Arquivo JSON inválido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function restoreDemoData() {
+      if (!confirm('Substituir os dados atuais pelos dados demonstrativos?')) return;
+      state = createDemoData();
+      saveState();
+      renderAll();
+      showToast('Dados demonstrativos restaurados.', 'info');
+    }
+
+    function clearAllData() {
+      if (!confirm('Tem certeza que deseja zerar todos os veículos e registros?')) return;
+      state = { schemaVersion: SCHEMA_VERSION, activeCarId: null, updatedAt: new Date().toISOString(), cars: [] };
+      saveState();
+      renderAll();
+      showToast('Todos os dados foram removidos.', 'warn');
+    }
+
+    /* Sistema de Modais */
+    function openModal(title, bodyHtml, footerHtml = '', maxW = 'max-w-xl') {
+      hideChartTooltip();
+      const root = document.getElementById('modalRoot');
+      root.innerHTML = `
+        <div class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+          <div class="modal-panel ${maxW} p-5 sm:p-6 flex flex-col gap-4" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-extrabold text-lg">${escapeHtml(title)}</h3>
+              <button onclick="closeModal()" class="btn-3d btn-ghost-3d w-9 h-9 text-sm">✕</button>
+            </div>
+            <div class="flex flex-col gap-3">${bodyHtml}</div>
+            ${footerHtml ? `<div class="flex flex-wrap justify-end gap-2 pt-2">${footerHtml}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').innerHTML = '';
+      draftManualData = null;
+    }
+
+    /* Modal: Odômetro */
+    function openOdometerModal() {
+      const car = getActiveCar();
+      if (!car) return;
+      openModal(
+        'Atualizar Odômetro',
+        `
+          <p class="text-xs text-[#5C6B80]">Veículo: <strong>${escapeHtml(car.name)}</strong></p>
+          <div>
+            <label class="text-xs font-bold text-[#5C6B80]">Quilometragem atual (km)</label>
+            <input id="odoInput" type="number" min="0" value="${car.odometer}" class="neu-inset w-full px-3 py-2.5 mt-1 text-lg font-extrabold" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${[50, 200, 500, 1000].map((inc) => `
+              <button onclick="document.getElementById('odoInput').value=Math.max(0,toNum(document.getElementById('odoInput').value,0))+${inc}" class="btn-3d btn-ghost-3d px-3 py-1.5 text-xs">+${inc.toLocaleString('pt-BR')} km</button>
+            `).join('')}
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitOdometer()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">Salvar KM</button>
+        `,
+        'max-w-md'
+      );
+    }
+
+    function submitOdometer() {
+      const car = getActiveCar();
+      if (!car) return;
+      car.odometer = Math.max(0, Math.round(toNum(document.getElementById('odoInput')?.value, car.odometer)));
+      saveState();
+      closeModal();
+      renderAll();
+      showToast(`Odômetro atualizado para ${formatKm(car.odometer)}.`, 'success');
+    }
+
+    /* Modal: Veículo + Leitura de Manual */
+    function openCarModal(carId = null) {
+      const existing = carId ? state.cars.find((c) => c.id === carId) : null;
+      draftManualData = existing && existing.manual ? { ...existing.manual } : null;
+
+      openModal(
+        existing ? 'Editar Veículo' : 'Adicionar Veículo',
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Modelo completo (Marca, modelo, versão, motor)</label>
+              <div class="flex gap-2 mt-1">
+                <input id="carNameInput" type="text" value="${escapeHtml(existing?.name || '')}" placeholder="Ex.: Renault Clio 1.0 16V Expression" class="neu-inset px-3 py-2 text-sm flex-1" />
+                <button type="button" onclick="consultManualInModal()" class="btn-3d btn-emerald-3d px-3 py-2 text-xs shrink-0">📖 Consultar Manual</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Ano</label>
+              <input id="carYearInput" type="text" value="${escapeHtml(existing?.year || '')}" placeholder="2022" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Combustível</label>
+              <select id="carFuelInput" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-semibold">
+                ${['Flex', 'Gasolina', 'Etanol', 'Diesel', 'Híbrido', 'Elétrico'].map((f) =>
+                  `<option value="${f}" ${(existing?.fuel || 'Flex') === f ? 'selected' : ''}>${f}</option>`
+                ).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Odômetro atual (km)</label>
+              <input id="carOdoInput" type="number" min="0" value="${existing ? existing.odometer : 0}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Placa (opcional)</label>
+              <input id="carPlateInput" type="text" value="${escapeHtml(existing?.plate || '')}" placeholder="ABC1D23" class="neu-inset w-full px-3 py-2 mt-1 text-sm uppercase" />
+            </div>
+          </div>
+
+          <div class="neu-inset p-3 flex flex-col gap-2">
+            <label class="text-xs font-bold text-[#2C5690]">Anexar manual (TXT lê automaticamente · PDF/Foto até 12 MB)</label>
+            <input type="file" accept=".txt,.pdf,image/*" onchange="handleManualFileSelect(this)" class="text-xs" />
+            <div id="manualFileStatus" class="text-[11px] text-[#5C6B80]">
+              ${draftManualData ? `Base ativa: ${escapeHtml(draftManualData.label)}` : 'Clique em "Consultar Manual" para preencher as anotações automaticamente.'}
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-[#5C6B80]">Anotações técnicas (editável)</label>
+            <textarea id="carNotesInput" rows="6" class="neu-inset w-full px-3 py-2 mt-1 text-xs leading-relaxed">${escapeHtml(existing?.notes || '')}</textarea>
+          </div>
+
+          ${!existing ? `
+            <label class="flex items-center gap-2 text-xs font-bold text-[#1F2A3A] cursor-pointer">
+              <input id="autoGenRevsCheck" type="checkbox" checked class="w-4 h-4 accent-[#3B6FB6]" />
+              Gerar automaticamente o plano de revisões baseado no manual ao salvar
+            </label>
+          ` : ''}
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitCar('${escapeHtml(existing?.id || '')}')" class="btn-3d btn-primary-3d px-5 py-2 text-xs">${existing ? 'Salvar Alterações' : 'Cadastrar Veículo'}</button>
+        `,
+        'max-w-2xl'
+      );
+    }
+
+    function consultManualInModal() {
+      const model = document.getElementById('carNameInput')?.value.trim() || '';
+      const year = document.getElementById('carYearInput')?.value.trim() || '';
+      const fuel = document.getElementById('carFuelInput')?.value || 'Flex';
+      if (!model) {
+        showToast('Digite o modelo do carro antes de consultar o manual.', 'warn');
+        return;
+      }
+      draftManualData = lookupManualData(model, year, fuel);
+      const notesEl = document.getElementById('carNotesInput');
+      if (notesEl) notesEl.value = formatTechnicalNotesFromManual(draftManualData);
+      const statusEl = document.getElementById('manualFileStatus');
+      if (statusEl) statusEl.textContent = `Carregado: ${draftManualData.label} — confira sempre no livrete oficial.`;
+      showToast('Anotações técnicas preenchidas a partir da referência!', 'success');
+    }
+
+    function handleManualFileSelect(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById('manualFileStatus');
+      if (file.size > MAX_MANUAL_FILE_BYTES) {
+        showToast('Arquivo maior que 12 MB.', 'error');
+        input.value = '';
+        return;
+      }
+      const model = document.getElementById('carNameInput')?.value.trim() || '';
+      const year = document.getElementById('carYearInput')?.value.trim() || '';
+      const fuel = document.getElementById('carFuelInput')?.value || 'Flex';
+      const base = lookupManualData(model, year, fuel);
+
+      if (file.name.toLowerCase().endsWith('.txt')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          draftManualData = parseManualTextFile(String(reader.result || ''), base);
+          const notesEl = document.getElementById('carNotesInput');
+          if (notesEl) notesEl.value = formatTechnicalNotesFromManual(draftManualData);
+          if (statusEl) statusEl.textContent = `TXT analisado (${file.name}). Revise os valores detectados abaixo.`;
+          showToast('Arquivo TXT lido com sucesso!', 'success');
+        };
+        reader.readAsText(file);
+      } else {
+        draftManualData = { ...base, attachedFileName: file.name };
+        const notesEl = document.getElementById('carNotesInput');
+        if (notesEl && !notesEl.value.trim()) notesEl.value = formatTechnicalNotesFromManual(draftManualData);
+        if (statusEl) statusEl.textContent = `Anexado: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB). Use um .txt ou edite os campos conforme o PDF/imagem.`;
+        showToast('Referência anexada. Confira as anotações abaixo.', 'info');
+      }
+    }
+
+    function submitCar(carId) {
+      const name = document.getElementById('carNameInput')?.value.trim() || '';
+      if (!name) {
+        showToast('Informe o modelo do veículo.', 'warn');
+        return;
+      }
+      const year = document.getElementById('carYearInput')?.value.trim() || '';
+      const fuel = document.getElementById('carFuelInput')?.value || 'Flex';
+      const odometer = Math.max(0, Math.round(toNum(document.getElementById('carOdoInput')?.value, 0)));
+      const plate = (document.getElementById('carPlateInput')?.value.trim() || '').toUpperCase();
+      const notes = document.getElementById('carNotesInput')?.value || '';
+
+      if (carId) {
+        const car = state.cars.find((c) => c.id === carId);
+        if (car) {
+          car.name = name;
+          car.year = year;
+          car.fuel = fuel;
+          car.odometer = odometer;
+          car.plate = plate;
+          car.notes = notes;
+          if (draftManualData) car.manual = draftManualData;
+        }
+        saveState();
+        closeModal();
+        renderAll();
+        showToast('Veículo atualizado!', 'success');
+        return;
+      }
+
+      const autoRevs = Boolean(document.getElementById('autoGenRevsCheck')?.checked);
+      const manual = draftManualData || lookupManualData(name, year, fuel);
+      const newCar = normalizeCar({
+        id: uid('car'),
+        name,
+        year,
+        fuel,
+        odometer,
+        plate,
+        notes: notes || formatTechnicalNotesFromManual(manual),
+        manual,
+        records: [],
+        revisions: [],
+        problems: []
+      });
+      if (autoRevs) applyManualRevisions(newCar, manual.revisions, 'replace');
+      state.cars.push(newCar);
+      state.activeCarId = newCar.id;
+      saveState();
+      closeModal();
+      renderAll();
+      showToast(autoRevs ? 'Veículo cadastrado com plano de revisões do manual!' : 'Veículo cadastrado!', 'success');
+    }
+
+    function deleteCar(carId) {
+      if (state.cars.length <= 1 && !confirm('Remover o único veículo cadastrado?')) return;
+      if (!confirm('Deseja realmente excluir este veículo e todo o histórico dele?')) return;
+      state.cars = state.cars.filter((c) => c.id !== carId);
+      if (state.activeCarId === carId) state.activeCarId = state.cars[0]?.id || null;
+      saveState();
+      renderAll();
+      showToast('Veículo removido.', 'info');
+    }
+
+    /* Modais: Ficha do Manual & Sincronizar Revisões */
+    function openManualSheetModal() {
+      const car = getActiveCar();
+      if (!car) return;
+      const m = car.manual || lookupManualData(car.name, car.year, car.fuel);
+      openModal(
+        `Ficha Técnica — ${car.name}`,
+        `
+          <div class="text-xs text-[#5C6B80]"><strong>Fonte:</strong> ${escapeHtml(m.source)}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Óleo do Motor</div><div class="font-semibold mt-0.5">${escapeHtml(m.oil)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Capacidade Óleo</div><div class="font-semibold mt-0.5">${escapeHtml(m.oilLiters)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Calibragem Pneus</div><div class="font-semibold mt-0.5">${escapeHtml(m.tires)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Fluido de Freio</div><div class="font-semibold mt-0.5">${escapeHtml(m.brakeFluid)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Arrefecimento</div><div class="font-semibold mt-0.5">${escapeHtml(m.coolant)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Correia / Corrente</div><div class="font-semibold mt-0.5">${escapeHtml(m.timing)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Velas / Bateria</div><div class="font-semibold mt-0.5">${escapeHtml(m.sparkPlugs)} · ${escapeHtml(m.battery)}</div></div>
+            <div class="neu-inset p-3"><div class="text-[#5C6B80] font-bold">Tanque / Consumo Ref.</div><div class="font-semibold mt-0.5">${escapeHtml(m.tank)} · G ${m.fuelConsumptionGas} / E ${m.fuelConsumptionEth} km/L</div></div>
+          </div>
+          <div class="neu-card-sm p-3.5 text-xs">
+            <div class="font-extrabold mb-1.5 text-[#2C5690]">Pontos de Atenção</div>
+            <ul class="list-disc pl-4 space-y-1 text-[#45556B]">
+              ${(m.attentionPoints || []).map((pt) => `<li>${escapeHtml(pt)}</li>`).join('')}
+            </ul>
+          </div>
+        `,
+        `
+          <button onclick="copyTechnicalNotes()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">📋 Copiar Anotações</button>
+          <button onclick="closeModal();openSyncManualModal()" class="btn-3d btn-primary-3d px-4 py-2 text-xs">🔄 Sincronizar Revisões</button>
+        `,
+        'max-w-2xl'
+      );
+    }
+
+    function copyTechnicalNotes() {
+      const car = getActiveCar();
+      if (!car) return;
+      const text = car.notes || formatTechnicalNotesFromManual(car.manual || lookupManualData(car.name, car.year, car.fuel));
+      navigator.clipboard?.writeText(text)
+        .then(() => showToast('Anotações copiadas!', 'success'))
+        .catch(() => showToast('Não foi possível copiar automaticamente.', 'warn'));
+    }
+
+    function openSyncManualModal() {
+      const car = getActiveCar();
+      if (!car) return;
+      const preview = lookupManualData(car.name, car.year, car.fuel);
+      openModal(
+        'Sincronizar Revisões pelo Manual',
+        `
+          <p class="text-xs text-[#5C6B80]">Base encontrada para <strong>${escapeHtml(car.name)}</strong>: ${escapeHtml(preview.label)} (${preview.revisions.length} itens).</p>
+          <div class="neu-inset p-3 text-xs flex flex-col gap-1 max-h-48 overflow-y-auto">
+            ${preview.revisions.map((r) => `<div>• <strong>${escapeHtml(r.title)}</strong> — ${formatKm(r.intervalKm)} / ${r.intervalMonths} meses</div>`).join('')}
+          </div>
+          <p class="text-[11px] text-[#5C6B80]">Escolha se deseja apenas adicionar itens novos ou substituir toda a lista atual.</p>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="runManualSync('merge')" class="btn-3d btn-emerald-3d px-4 py-2 text-xs">Mesclar Apenas Novos</button>
+          <button onclick="runManualSync('replace')" class="btn-3d btn-primary-3d px-4 py-2 text-xs">Substituir Lista</button>
+        `
+      );
+    }
+
+    function runManualSync(mode) {
+      const car = getActiveCar();
+      if (!car) return;
+      const manual = lookupManualData(car.name, car.year, car.fuel);
+      car.manual = manual;
+      if (!car.notes) car.notes = formatTechnicalNotesFromManual(manual);
+      const count = applyManualRevisions(car, manual.revisions, mode);
+      saveState();
+      closeModal();
+      renderAll();
+      showToast(mode === 'replace' ? `Plano substituído (${count} itens).` : `${count} novas revisões adicionadas.`, 'success');
+    }
+
+    /* Modal: Gasto / Registro */
+    function openRecordModal(recordId = null) {
+      const car = getActiveCar();
+      if (!car) return;
+      const rec = recordId ? car.records.find((r) => r.id === recordId) : null;
+      openModal(
+        rec ? 'Editar Registro' : 'Novo Gasto / Abastecimento',
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Categoria</label>
+              <select id="recCat" onchange="toggleFuelFields()" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-semibold">
+                ${CATEGORIES.map((c) => `<option value="${c}" ${(rec?.category || 'Combustível') === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Data</label>
+              <input id="recDate" type="date" value="${rec?.date || todayISO()}" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Descrição</label>
+              <input id="recDesc" type="text" value="${escapeHtml(rec?.description || '')}" placeholder="Ex.: Gasolina aditivada / Troca de óleo" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Valor total (R$)</label>
+              <input id="recAmount" type="number" step="0.01" min="0" value="${rec ? rec.amount : ''}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Odômetro (km)</label>
+              <input id="recOdo" type="number" min="0" value="${rec ? rec.odometer : car.odometer}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Local / Oficina / Posto</label>
+              <input id="recPlace" type="text" value="${escapeHtml(rec?.place || '')}" placeholder="Ex.: Posto Shell" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+          </div>
+
+          <div id="fuelFieldsBox" class="neu-inset p-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Litros</label>
+              <input id="recLiters" type="number" step="0.01" min="0" value="${rec?.liters || ''}" oninput="calcFuelTotal()" class="neu-inset bg-white/70 w-full px-2.5 py-1.5 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Preço/L (R$)</label>
+              <input id="recPriceL" type="number" step="0.01" min="0" value="${rec?.pricePerLiter || ''}" oninput="calcFuelTotal()" class="neu-inset bg-white/70 w-full px-2.5 py-1.5 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Combustível</label>
+              <select id="recFuelType" class="neu-inset bg-white/70 w-full px-2.5 py-1.5 mt-1 text-sm">
+                ${['Gasolina', 'Etanol', 'Diesel', 'GNV'].map((f) => `<option value="${f}" ${(rec?.fuelType || 'Gasolina') === f ? 'selected' : ''}>${f}</option>`).join('')}
+              </select>
+            </div>
+            <label class="col-span-2 sm:col-span-3 flex items-center gap-2 text-xs font-bold text-[#1F2A3A] cursor-pointer">
+              <input id="recTankFull" type="checkbox" ${rec ? (rec.tankFull ? 'checked' : '') : 'checked'} class="w-4 h-4 accent-[#3B6FB6]" />
+              Tanque cheio (usado para calcular média real em km/L)
+            </label>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitRecord('${escapeHtml(rec?.id || '')}')" class="btn-3d btn-primary-3d px-5 py-2 text-xs">Salvar</button>
+        `
+      );
+      toggleFuelFields();
+    }
+
+    function toggleFuelFields() {
+      const cat = document.getElementById('recCat')?.value;
+      const box = document.getElementById('fuelFieldsBox');
+      if (box) box.style.display = cat === 'Combustível' ? 'grid' : 'none';
+    }
+
+    function calcFuelTotal() {
+      const l = toNum(document.getElementById('recLiters')?.value, 0);
+      const p = toNum(document.getElementById('recPriceL')?.value, 0);
+      if (l > 0 && p > 0) {
+        document.getElementById('recAmount').value = (l * p).toFixed(2);
+      }
+    }
+
+    function submitRecord(recordId) {
+      const car = getActiveCar();
+      if (!car) return;
+      const category = document.getElementById('recCat')?.value || 'Outros';
+      const date = document.getElementById('recDate')?.value || todayISO();
+      const description = document.getElementById('recDesc')?.value.trim() || category;
+      const amount = Math.max(0, toNum(document.getElementById('recAmount')?.value, 0));
+      const odometer = Math.max(0, Math.round(toNum(document.getElementById('recOdo')?.value, car.odometer)));
+      const place = document.getElementById('recPlace')?.value.trim() || '';
+      const isFuel = category === 'Combustível';
+      const liters = isFuel ? Math.max(0, toNum(document.getElementById('recLiters')?.value, 0)) : 0;
+      const pricePerLiter = isFuel ? Math.max(0, toNum(document.getElementById('recPriceL')?.value, 0)) : 0;
+      const fuelType = isFuel ? (document.getElementById('recFuelType')?.value || 'Gasolina') : '';
+      const tankFull = isFuel ? Boolean(document.getElementById('recTankFull')?.checked) : false;
+
+      if (recordId) {
+        const idx = car.records.findIndex((r) => r.id === recordId);
+        if (idx >= 0) car.records[idx] = { id: recordId, date, category, description, amount, odometer, liters, pricePerLiter, fuelType, tankFull, place };
+      } else {
+        car.records.push({ id: uid('rec'), date, category, description, amount, odometer, liters, pricePerLiter, fuelType, tankFull, place });
+      }
+      if (odometer > car.odometer) car.odometer = odometer;
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Registro salvo!', 'success');
+    }
+
+    function deleteRecord(recordId) {
+      const car = getActiveCar();
+      if (!car || !confirm('Excluir este registro do histórico?')) return;
+      car.records = car.records.filter((r) => r.id !== recordId);
+      saveState();
+      renderAll();
+      showToast('Registro excluído.', 'info');
+    }
+
+    /* Modais: Revisões */
+    function openRevisionModal(revId = null) {
+      const car = getActiveCar();
+      if (!car) return;
+      const rev = revId ? car.revisions.find((v) => v.id === revId) : null;
+      openModal(
+        rev ? 'Editar Revisão' : 'Nova Revisão',
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Item de revisão</label>
+              <input id="revTitle" type="text" value="${escapeHtml(rev?.title || '')}" placeholder="Ex.: Troca de óleo e filtro" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Intervalo (km)</label>
+              <input id="revIntKm" type="number" min="0" value="${rev ? rev.intervalKm : 10000}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Intervalo (meses)</label>
+              <input id="revIntMo" type="number" min="0" value="${rev ? rev.intervalMonths : 12}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Última troca (km)</label>
+              <input id="revLastKm" type="number" min="0" value="${rev ? rev.lastKm : car.odometer}" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Última data</label>
+              <input id="revLastDate" type="date" value="${rev?.lastDate || todayISO()}" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Custo estimado (R$)</label>
+              <input id="revEstCost" type="number" step="0.01" min="0" value="${rev ? rev.estCost : 0}" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Prioridade</label>
+              <select id="revPrio" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-semibold">
+                <option value="high" ${rev?.priority === 'high' ? 'selected' : ''}>Alta</option>
+                <option value="medium" ${!rev || rev.priority === 'medium' ? 'selected' : ''}>Média</option>
+                <option value="low" ${rev?.priority === 'low' ? 'selected' : ''}>Baixa</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Observações</label>
+              <textarea id="revNotes" rows="2" class="neu-inset w-full px-3 py-2 mt-1 text-xs">${escapeHtml(rev?.notes || '')}</textarea>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitRevision('${escapeHtml(rev?.id || '')}')" class="btn-3d btn-primary-3d px-5 py-2 text-xs">Salvar Revisão</button>
+        `
+      );
+    }
+
+    function submitRevision(revId) {
+      const car = getActiveCar();
+      if (!car) return;
+      const title = document.getElementById('revTitle')?.value.trim() || '';
+      if (!title) { showToast('Informe o nome da revisão.', 'warn'); return; }
+      const item = {
+        id: revId || uid('rev'),
+        title,
+        intervalKm: Math.max(0, Math.round(toNum(document.getElementById('revIntKm')?.value, 0))),
+        intervalMonths: Math.max(0, Math.round(toNum(document.getElementById('revIntMo')?.value, 0))),
+        lastKm: Math.max(0, Math.round(toNum(document.getElementById('revLastKm')?.value, 0))),
+        lastDate: document.getElementById('revLastDate')?.value || '',
+        estCost: Math.max(0, toNum(document.getElementById('revEstCost')?.value, 0)),
+        priority: document.getElementById('revPrio')?.value || 'medium',
+        fromManual: revId ? Boolean(car.revisions.find((x) => x.id === revId)?.fromManual) : false,
+        notes: document.getElementById('revNotes')?.value.trim() || ''
+      };
+      if (revId) {
+        const idx = car.revisions.findIndex((x) => x.id === revId);
+        if (idx >= 0) car.revisions[idx] = item;
+      } else {
+        car.revisions.push(item);
+      }
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Revisão salva!', 'success');
+    }
+
+    function deleteRevision(revId) {
+      const car = getActiveCar();
+      if (!car || !confirm('Remover este item de revisão?')) return;
+      car.revisions = car.revisions.filter((r) => r.id !== revId);
+      saveState();
+      renderAll();
+      showToast('Revisão removida.', 'info');
+    }
+
+    function openCompleteRevisionModal(revId) {
+      const car = getActiveCar();
+      const rev = car?.revisions.find((r) => r.id === revId);
+      if (!rev) return;
+      openModal(
+        `Concluir: ${rev.title}`,
+        `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">KM da execução</label>
+              <input id="doneRevKm" type="number" min="0" value="${car.odometer}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Data</label>
+              <input id="doneRevDate" type="date" value="${todayISO()}" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Valor pago (R$)</label>
+              <input id="doneRevCost" type="number" step="0.01" min="0" value="${rev.estCost}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Oficina / Local</label>
+              <input id="doneRevPlace" type="text" placeholder="Ex.: Oficina Central" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-bold text-[#1F2A3A] cursor-pointer">
+            <input id="doneRevLog" type="checkbox" checked class="w-4 h-4 accent-[#1F8A68]" />
+            Lançar automaticamente este gasto no Histórico
+          </label>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitCompleteRevision('${escapeHtml(rev.id)}')" class="btn-3d btn-emerald-3d px-5 py-2 text-xs">Confirmar Realizada</button>
+        `
+      );
+    }
+
+    function submitCompleteRevision(revId) {
+      const car = getActiveCar();
+      const rev = car?.revisions.find((r) => r.id === revId);
+      if (!rev) return;
+      const km = Math.max(0, Math.round(toNum(document.getElementById('doneRevKm')?.value, car.odometer)));
+      const date = document.getElementById('doneRevDate')?.value || todayISO();
+      const cost = Math.max(0, toNum(document.getElementById('doneRevCost')?.value, 0));
+      const place = document.getElementById('doneRevPlace')?.value.trim() || '';
+      const log = Boolean(document.getElementById('doneRevLog')?.checked);
+
+      rev.lastKm = km;
+      rev.lastDate = date;
+      if (km > car.odometer) car.odometer = km;
+      if (log) {
+        car.records.push({
+          id: uid('rec'),
+          date,
+          category: 'Revisão',
+          description: `Revisão realizada: ${rev.title}`,
+          amount: cost,
+          odometer: km,
+          liters: 0,
+          pricePerLiter: 0,
+          fuelType: '',
+          tankFull: false,
+          place
+        });
+      }
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Contagem reiniciada!', 'success');
+    }
+
+    /* Modais: Problemas */
+    function openProblemModal(probId = null) {
+      const car = getActiveCar();
+      if (!car) return;
+      const p = probId ? car.problems.find((x) => x.id === probId) : null;
+      openModal(
+        p ? 'Editar Problema' : 'Registrar Problema',
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Descrição do defeito / sintoma</label>
+              <input id="probTitle" type="text" value="${escapeHtml(p?.title || '')}" placeholder="Ex.: Barulho na suspensão dianteira" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Área</label>
+              <select id="probArea" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-semibold">
+                ${PROBLEM_AREAS.map((a) => `<option value="${a}" ${(p?.area || 'Motor') === a ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Urgência</label>
+              <select id="probUrg" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-semibold">
+                <option value="high" ${p?.urgency === 'high' ? 'selected' : ''}>Urgente</option>
+                <option value="medium" ${!p || p.urgency === 'medium' ? 'selected' : ''}>Moderado</option>
+                <option value="low" ${p?.urgency === 'low' ? 'selected' : ''}>Baixo / Estético</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Status</label>
+              <select id="probStatus" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-semibold">
+                <option value="open" ${!p || p.status === 'open' ? 'selected' : ''}>Em aberto</option>
+                <option value="scheduled" ${p?.status === 'scheduled' ? 'selected' : ''}>Agendado</option>
+                <option value="resolved" ${p?.status === 'resolved' ? 'selected' : ''}>Resolvido</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Custo estimado (R$)</label>
+              <input id="probCost" type="number" step="0.01" min="0" value="${p ? p.estCost : 0}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Notas / diagnóstico</label>
+              <textarea id="probNotes" rows="3" class="neu-inset w-full px-3 py-2 mt-1 text-xs">${escapeHtml(p?.notes || '')}</textarea>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitProblem('${escapeHtml(p?.id || '')}')" class="btn-3d btn-primary-3d px-5 py-2 text-xs">Salvar</button>
+        `
+      );
+    }
+
+    function submitProblem(probId) {
+      const car = getActiveCar();
+      if (!car) return;
+      const title = document.getElementById('probTitle')?.value.trim() || '';
+      if (!title) { showToast('Descreva o problema.', 'warn'); return; }
+      const existing = probId ? car.problems.find((x) => x.id === probId) : null;
+      const status = document.getElementById('probStatus')?.value || 'open';
+      const item = {
+        id: probId || uid('prob'),
+        title,
+        area: document.getElementById('probArea')?.value || 'Outros',
+        urgency: document.getElementById('probUrg')?.value || 'medium',
+        status,
+        estCost: Math.max(0, toNum(document.getElementById('probCost')?.value, 0)),
+        date: existing?.date || todayISO(),
+        resolvedDate: status === 'resolved' ? (existing?.resolvedDate || todayISO()) : '',
+        notes: document.getElementById('probNotes')?.value.trim() || ''
+      };
+      if (existing) {
+        const idx = car.problems.findIndex((x) => x.id === probId);
+        car.problems[idx] = item;
+      } else {
+        car.problems.push(item);
+      }
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Problema salvo!', 'success');
+    }
+
+    function deleteProblem(probId) {
+      const car = getActiveCar();
+      if (!car || !confirm('Remover este problema?')) return;
+      car.problems = car.problems.filter((p) => p.id !== probId);
+      saveState();
+      renderAll();
+      showToast('Problema excluído.', 'info');
+    }
+
+    function openResolveProblemModal(probId) {
+      const car = getActiveCar();
+      const p = car?.problems.find((x) => x.id === probId);
+      if (!p) return;
+      openModal(
+        `Resolver: ${p.title}`,
+        `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Valor final (R$)</label>
+              <input id="resProbCost" type="number" step="0.01" min="0" value="${p.estCost}" class="neu-inset w-full px-3 py-2 mt-1 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#5C6B80]">Data</label>
+              <input id="resProbDate" type="date" value="${todayISO()}" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+            <div class="col-span-2">
+              <label class="text-xs font-bold text-[#5C6B80]">Oficina / Local</label>
+              <input id="resProbPlace" type="text" placeholder="Ex.: Auto Center" class="neu-inset w-full px-3 py-2 mt-1 text-sm" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-bold text-[#1F2A3A] cursor-pointer">
+            <input id="resProbLog" type="checkbox" checked class="w-4 h-4 accent-[#1F8A68]" />
+            Lançar automaticamente como Manutenção no Histórico
+          </label>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-3d btn-ghost-3d px-4 py-2 text-xs">Cancelar</button>
+          <button onclick="submitResolveProblem('${escapeHtml(p.id)}')" class="btn-3d btn-emerald-3d px-5 py-2 text-xs">Marcar Resolvido</button>
+        `
+      );
+    }
+
+    function submitResolveProblem(probId) {
+      const car = getActiveCar();
+      const p = car?.problems.find((x) => x.id === probId);
+      if (!p) return;
+      const cost = Math.max(0, toNum(document.getElementById('resProbCost')?.value, 0));
+      const date = document.getElementById('resProbDate')?.value || todayISO();
+      const place = document.getElementById('resProbPlace')?.value.trim() || '';
+      const log = Boolean(document.getElementById('resProbLog')?.checked);
+
+      p.status = 'resolved';
+      p.resolvedDate = date;
+      p.estCost = cost;
+      if (log) {
+        car.records.push({
+          id: uid('rec'),
+          date,
+          category: 'Manutenção',
+          description: `Reparo resolvido: ${p.title}`,
+          amount: cost,
+          odometer: car.odometer,
+          liters: 0,
+          pricePerLiter: 0,
+          fuelType: '',
+          tankFull: false,
+          place
+        });
+      }
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Reparo concluído!', 'success');
+    }
+
+    function reopenProblem(probId) {
+      const car = getActiveCar();
+      const p = car?.problems.find((x) => x.id === probId);
+      if (!p) return;
+      p.status = 'open';
+      p.resolvedDate = '';
+      saveState();
+      renderAll();
+      showToast('Problema reaberto.', 'info');
+    }
+
+    /* Eventos globais & inicialização */
+    window.addEventListener('scroll', hideChartTooltip, { passive: true });
+    window.addEventListener('resize', () => {
+      hideChartTooltip();
+      if (currentTab === 'dashboard' && getActiveCar()) drawDashboardCharts(getActiveCar());
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    loadLocalState();
+    renderAll();
+    fetchCloudState(false);
+  </script>
+</body>
+</html>

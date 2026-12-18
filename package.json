@@ -1,0 +1,15 @@
+{
+  "name": "autocuidado-3d",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aplicativo de gestão veicular com design 3D tátil, gráficos D3.js, revisões baseadas no manual e sincronização na Vercel.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "npx vercel dev",
+    "build": "node -e \"console.log('Static build ready for Vercel.')\"",
+    "start": "npx serve ."
+  }
+}
